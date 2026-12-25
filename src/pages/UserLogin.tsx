@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { z } from 'zod';
+import { GoogleSignInButton } from '@/components/psicodoc/GoogleSignInButton';
 
 const emailSchema = z.string().email('E-mail inválido');
 const passwordSchema = z.string().min(6, 'Senha deve ter pelo menos 6 caracteres');
@@ -27,6 +28,7 @@ const UserLogin: React.FC = () => {
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
+  const [showEmailForm, setShowEmailForm] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
@@ -185,12 +187,20 @@ const UserLogin: React.FC = () => {
             Acesse sua conta
           </h2>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex flex-col items-center gap-4 mb-6">
+            <GoogleSignInButton disabled={isSubmitting} />
+            <button type="button" onClick={() => setShowEmailForm(!showEmailForm)}
+              aria-expanded={showEmailForm} aria-controls="personal-email-form"
+              className="w-full py-3 px-4 rounded-xl border border-border font-medium hover:bg-muted transition-all">
+              {showEmailForm ? 'Ocultar formulário de e-mail' : 'Entrar com e-mail'}
+            </button>
+          </div>
+          {showEmailForm && <form id="personal-email-form" onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
+              <label htmlFor="personal-email" className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
                 E-mail
               </label>
-              <input
+              <input id="personal-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -206,10 +216,10 @@ const UserLogin: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
+              <label htmlFor="personal-password" className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
                 Senha
               </label>
-              <input
+              <input id="personal-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -241,7 +251,7 @@ const UserLogin: React.FC = () => {
                 'Entrar'
               )}
             </button>
-          </form>
+          </form>}
 
           <div className="mt-6 text-center">
             <a

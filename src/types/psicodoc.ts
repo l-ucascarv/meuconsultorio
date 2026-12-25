@@ -65,6 +65,9 @@ export interface ReportData {
   specificQuestion?: string;
   periodStart?: string;
   periodEnd?: string;
+  validity?: string;
+  references?: string;
+  authorQualification?: string;
 }
 
 export interface GeneratedReport {
@@ -75,6 +78,8 @@ export interface GeneratedReport {
   analysis?: string;
   conclusion: string;
   missingItems?: string;
+  validity?: string;
+  references?: string;
 }
 
 export type AppView = 'home' | 'create' | 'preview' | 'history' | 'profile' | 'agenda' | 'patients' | 'patient_folder' | 'financial' | 'availability' | 'anamnesis';

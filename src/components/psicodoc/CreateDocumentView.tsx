@@ -16,21 +16,21 @@ interface CreateDocumentViewProps {
 const TextField = ({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder: string }) => (
   <div className="space-y-2">
     <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">{label}</label>
-    <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="input-field" />
+    <input aria-label={label} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="input-field" />
   </div>
 );
 
 const TextArea = ({ label, value, onChange, placeholder, rows = 3 }: { label: string; value: string; onChange: (v: string) => void; placeholder: string; rows?: number }) => (
   <div className="space-y-2">
     <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">{label}</label>
-    <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className="input-field resize-none" />
+    <textarea aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={rows} className="input-field resize-none" />
   </div>
 );
 
 const DateField = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
   <div className="space-y-2">
     <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">{label}</label>
-    <input type="date" value={value} onChange={(e) => onChange(e.target.value)} className="input-field" />
+    <input aria-label={label} type="date" value={value} onChange={(e) => onChange(e.target.value)} className="input-field" />
   </div>
 );
 
@@ -61,7 +61,7 @@ const TypeSpecificFields: React.FC<{ reportData: ReportData; setReportData: Reac
             <DateField label="Validade – Início" value={reportData.periodStart || ''} onChange={update('periodStart')} />
             <DateField label="Validade – Fim" value={reportData.periodEnd || ''} onChange={update('periodEnd')} />
           </div>
-          <p className="text-[10px] text-muted-foreground italic px-1">⚠ Conforme CFP 06/2019, Art. 15-17: o atestado NÃO deve conter diagnóstico psicológico completo.</p>
+          <p className="text-xs text-muted-foreground px-1">O atestado deve resultar de avaliação psicológica. Informe somente a condição fundamentada nos registros e necessária à finalidade. CID só pode ser incluído se fornecido, tecnicamente justificado e com autorização escrita da pessoa atendida.</p>
         </>
       );
 
@@ -69,7 +69,7 @@ const TypeSpecificFields: React.FC<{ reportData: ReportData; setReportData: Reac
       return (
         <>
           <TextField label="Solicitante / Demandante" value={reportData.solicitor} onChange={update('solicitor')} placeholder="Quem solicitou a avaliação pericial" />
-          <TextField label="Finalidade da Perícia" value={reportData.purpose} onChange={update('purpose')} placeholder="Motivo da avaliação pericial" />
+          <TextField label="Finalidade da Avaliação" value={reportData.purpose} onChange={update('purpose')} placeholder="Razão específica da avaliação psicológica" />
           <TextArea label="Quesitos a Responder" value={reportData.specificQuestion || ''} onChange={update('specificQuestion')} placeholder="Liste os quesitos formulados pelo solicitante, se houver" rows={3} />
           <TextArea label="Descrição da Demanda Pericial" value={reportData.demandDescription} onChange={update('demandDescription')} placeholder="Descreva o contexto e a problemática da avaliação pericial" rows={4} />
           <TextArea label="Procedimentos Detalhados" value={reportData.procedures} onChange={update('procedures')} placeholder="Descrição detalhada: testes (com registro SATEPSI), entrevistas, observações, número de sessões e datas" rows={5} />
@@ -82,11 +82,13 @@ const TypeSpecificFields: React.FC<{ reportData: ReportData; setReportData: Reac
       return (
         <>
           <TextField label="Solicitante" value={reportData.solicitor} onChange={update('solicitor')} placeholder="Quem solicitou o parecer" />
+          <TextField label="Finalidade" value={reportData.purpose} onChange={update('purpose')} placeholder="Razão específica da solicitação do parecer" />
+          <TextField label="Titulação / Competência do Autor" value={reportData.authorQualification || ''} onChange={update('authorQualification')} placeholder="Formação e competência no assunto do parecer" />
           <TextField label="Questão Focal" value={reportData.specificQuestion || ''} onChange={update('specificQuestion')} placeholder="Qual a questão específica a ser respondida?" />
           <TextArea label="Exposição de Motivos" value={reportData.demandDescription} onChange={update('demandDescription')} placeholder="Apresentação da questão focal que motivou o parecer e seu contexto" rows={4} />
           <TextArea label="Análise Fundamentada" value={reportData.analysis} onChange={update('analysis')} placeholder="Discussão fundamentada do tema com referencial teórico-científico, indicando procedimentos adotados" rows={5} />
           <TextArea label="Conclusão / Resposta" value={reportData.conclusion} onChange={update('conclusion')} placeholder="Resposta DIRETA e OBJETIVA à questão formulada, com posicionamento técnico" rows={4} />
-          <p className="text-[10px] text-muted-foreground italic px-1">⚠ Conforme CFP 06/2019, Art. 18-20: o parecer responde a uma questão ESPECÍFICA com fundamentação resumida.</p>
+          <p className="text-xs text-muted-foreground px-1">O parecer responde a uma questão técnica e não é resultado de avaliação psicológica ou intervenção. Deve apresentar fundamentação e referências.</p>
         </>
       );
 
@@ -100,7 +102,7 @@ const TypeSpecificFields: React.FC<{ reportData: ReportData; setReportData: Reac
             <DateField label="Período – Fim" value={reportData.periodEnd || ''} onChange={update('periodEnd')} />
           </div>
           <p className="text-[10px] text-muted-foreground italic px-1">
-            ⚠ Conforme CFP 06/2019, Art. 21-22: a declaração NÃO pode conter diagnósticos, prognósticos, análises clínicas ou opiniões técnicas. Apenas dados objetivos de comparecimento e atendimento.
+            Conforme CFP 06/2019, Art. 9º: a declaração não pode conter sintomas, situações ou estados psicológicos. Apenas dados objetivos de comparecimento, acompanhamento, dias e horários.
           </p>
         </>
       );
@@ -185,7 +187,24 @@ export const CreateDocumentView: React.FC<CreateDocumentViewProps> = ({
       {/* Type-specific fields */}
       <div className="space-y-4">
         <TypeSpecificFields reportData={reportData} setReportData={setReportData} />
+        {['relatorio', 'atestado', 'laudo'].includes(reportData.type) && (
+          <TextArea label="Validade do Conteúdo" value={reportData.validity || ''}
+            onChange={(v) => setReportData(prev => ({ ...prev, validity: v }))}
+            placeholder="Prazo ou condição de validade definido por você, considerando a finalidade e o contexto; não há prazo padrão" />
+        )}
+        {['relatorio', 'laudo', 'parecer'].includes(reportData.type) && (
+          <TextArea label={reportData.type === 'relatorio' ? 'Referências Bibliográficas (se utilizadas)' : 'Referências Bibliográficas'}
+            value={reportData.references || ''} onChange={(v) => setReportData(prev => ({ ...prev, references: v }))}
+            placeholder="Informe somente as fontes efetivamente utilizadas; referências não serão inventadas" />
+        )}
       </div>
+
+      <aside className="rounded-xl border border-border bg-muted/40 p-4 text-xs text-muted-foreground space-y-2">
+        <p className="font-bold text-foreground">Revisão profissional antes da emissão</p>
+        <p>O texto será organizado conforme a modalidade, preservando o conteúdo informado. Confira finalidade, fundamentação, sigilo, validade e itens ausentes antes de assinar.</p>
+        <p>Para relatório e laudo, realize a entrevista devolutiva e registre a entrega. Documentos físicos exigem páginas numeradas, rubricas até a penúltima página e assinatura na última.</p>
+        <a className="text-primary underline" href="https://site.cfp.org.br/wp-content/uploads/2025/11/Manual_Orientativo.pdf" target="_blank" rel="noopener noreferrer">Consultar manual oficial do CFP (2025)</a>
+      </aside>
 
       {/* City and Date (always shown) */}
       <div className="grid grid-cols-2 gap-4">

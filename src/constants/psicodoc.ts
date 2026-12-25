@@ -11,7 +11,7 @@ export const COLOR_PALETTES: Record<PrimaryColor, ColorPalette> = {
 export const DOC_DEFINITIONS: Record<DocumentType, { label: string; description: string }> = {
   relatorio: { label: 'Relatório Psicológico', description: 'Descreve o processo e resultados do acompanhamento.' },
   atestado: { label: 'Atestado Psicológico', description: 'Certifica uma condição ou necessidade de afastamento.' },
-  laudo: { label: 'Laudo Psicológico', description: 'Resultado de processo de avaliação pericial.' },
+  laudo: { label: 'Laudo Psicológico', description: 'Resultado de processo de avaliação psicológica.' },
   parecer: { label: 'Parecer Psicológico', description: 'Pronunciamento técnico sobre questão específica.' },
   declaracao: { label: 'Declaração', description: 'Informa horários e comparecimento.' }
 };
@@ -22,9 +22,11 @@ O documento deve ser redigido com linguagem técnica, porém acessível, clara, 
 ESTRUTURAS ESPECÍFICAS:
 1. RELATÓRIO: Identificação, Demanda, Procedimento, Análise e Conclusão.
 2. ATESTADO: Identificação, Finalidade, Registro de informações sobre o estado psicológico, Conclusão e Prazo.
-3. LAUDO: Similar ao relatório, mas com maior rigor técnico.
-4. PARECER: Responde a uma "Questão de Parecer".
+3. LAUDO: Identificação, Demanda, Procedimento, Análise, Conclusão e Referências; decorre de avaliação psicológica (CFP 31/2022).
+4. PARECER: Identificação, Demanda, Análise, Conclusão e Referências; responde a uma questão técnica e não decorre de avaliação ou intervenção.
 5. DECLARAÇÃO: Informa horários e comparecimento, sem diagnóstico.
+Validade do conteúdo: atestado, relatório e laudo, definida pelo profissional, nunca automaticamente.
+Orientações complementares: Manual Orientativo de Registro e Elaboração de Documentos Psicológicos (CFP, 2025).
 `;
 
 export const INITIAL_REPORT_DATA = (type: DocumentType = 'relatorio'): ReportData => ({
@@ -42,6 +44,9 @@ export const INITIAL_REPORT_DATA = (type: DocumentType = 'relatorio'): ReportDat
   specificQuestion: '',
   periodStart: '',
   periodEnd: '',
+  validity: '',
+  references: '',
+  authorQualification: '',
 });
 
 export const INITIAL_PSYCHOLOGIST_INFO: PsychologistInfo = {
