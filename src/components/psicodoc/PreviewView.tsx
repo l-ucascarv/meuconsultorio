@@ -1,8 +1,10 @@
 import React, { useState, useRef } from 'react';
-import { GeneratedReport, PsychologistInfo, ReportData, PrimaryColor } from '../../types/psicodoc';
+import { GeneratedReport, PsychologistInfo, ReportData } from '../../types/psicodoc';
 import { COLOR_PALETTES, DOC_DEFINITIONS } from '../../constants/psicodoc';
 import { Icons } from './Icons';
 import { toast } from 'sonner';
+import { documentSections, documentBodyText, escapeDocumentHtml } from '@/lib/documentSections';
+import { createDocumentPdf, documentDate, downloadDocumentBlob } from '@/lib/documentPdf';
 
 interface PreviewViewProps {
   generatedDoc: GeneratedReport;
@@ -35,14 +37,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
   const handleDownloadTxt = () => {
     const content = generateTextContent();
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${DOC_DEFINITIONS[reportData.type].label} - ${reportData.patientName}.txt`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadDocumentBlob(blob, `${DOC_DEFINITIONS[reportData.type].label} - ${reportData.patientName}.txt`);
     toast.success('Documento baixado com sucesso!');
     setShowSaveModal(false);
   };
@@ -50,13 +45,14 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
   const handleDownloadHtml = () => {
     if (!documentRef.current) return;
     
+    const esc = escapeDocumentHtml;
     const htmlContent = `
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${generatedDoc.title || DOC_DEFINITIONS[reportData.type].label}</title>
+  <title>${esc(generatedDoc.title || DOC_DEFINITIONS[reportData.type].label)}</title>
   <style>
     /* Formatação ABNT (NBR 14724) */
     @page { size: A4; margin: 3cm 2cm 2cm 3cm; }
@@ -68,7 +64,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
       background: #fff;
       max-width: 16cm;
       margin: 3cm auto 2cm auto;
-      padding: 0 2cm 0 3cm;
+      padding: 0;
       text-align: justify;
     }
     h1 {
@@ -100,82 +96,42 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
   </style>
 </head>
 <body>
-  <h1>${generatedDoc.title || DOC_DEFINITIONS[reportData.type].label}</h1>
+  <h1>${esc(generatedDoc.title || DOC_DEFINITIONS[reportData.type].label)}</h1>
   
   
-  <h2>1. Identificação</h2>
-  <div class="content">${generatedDoc.identification}</div>
-  
-  ${generatedDoc.demand ? `<h2>2. Demanda</h2><div class="content">${generatedDoc.demand}</div>` : ''}
-  ${generatedDoc.procedure ? `<h2>3. Procedimento</h2><div class="content">${generatedDoc.procedure}</div>` : ''}
-  ${generatedDoc.analysis ? `<h2>4. Análise</h2><div class="content">${generatedDoc.analysis}</div>` : ''}
-  
-  <h2>${generatedDoc.analysis ? '5.' : '2.'} Conclusão</h2>
-  <div class="content">${generatedDoc.conclusion}</div>
-  ${generatedDoc.missingItems && generatedDoc.missingItems.trim() ? `<h2>[Itens ausentes para revisão]</h2><div class="content">${generatedDoc.missingItems}</div>` : ''}
+  ${documentSections(reportData.type, generatedDoc).map(section => `${section.label ? `<h2>${esc(section.label)}</h2>` : ''}<div class="content">${esc(section.content)}</div>`).join('\n')}
+  ${generatedDoc.missingItems?.trim() ? `<h2>[Itens ausentes para revisão]</h2><div class="content">${esc(generatedDoc.missingItems)}</div>` : ''}
 
   <div class="footer">
-    <p>${reportData.city}, ${new Date(reportData.date).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+    <p>${esc(reportData.city)}, ${documentDate(reportData.date)}</p>
     <div class="signature"></div>
-    <p><strong>${psychoInfo.name}</strong></p>
-    <p>${psychoInfo.specialty}</p>
-    <p>CRP: ${psychoInfo.crp}</p>
+    <p><strong>${esc(psychoInfo.name)}</strong></p>
+    <p>${esc(psychoInfo.specialty || '')}</p>
+    <p>CRP: ${esc(psychoInfo.crp)}</p>
   </div>
 </body>
 </html>`;
 
     const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${DOC_DEFINITIONS[reportData.type].label} - ${reportData.patientName}.html`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadDocumentBlob(blob, `${DOC_DEFINITIONS[reportData.type].label} - ${reportData.patientName}.html`);
     toast.success('Documento HTML baixado!');
     setShowSaveModal(false);
   };
 
-  const generateTextContent = () => {
-    const sections = [
-      `${generatedDoc.title || DOC_DEFINITIONS[reportData.type].label}`,
-      '',
-      '1. IDENTIFICAÇÃO',
-      generatedDoc.identification,
-      '',
-    ];
+  const generateTextContent = () => [
+    generatedDoc.title || DOC_DEFINITIONS[reportData.type].label,
+    documentBodyText(reportData.type, generatedDoc),
+    `${reportData.city}, ${documentDate(reportData.date)}`,
+    psychoInfo.name, psychoInfo.specialty || '', `CRP: ${psychoInfo.crp}`,
+  ].filter(Boolean).join('\n\n');
 
-    if (generatedDoc.demand) {
-      sections.push('2. DEMANDA', generatedDoc.demand, '');
-    }
-    if (generatedDoc.procedure) {
-      sections.push('3. PROCEDIMENTO', generatedDoc.procedure, '');
-    }
-    if (generatedDoc.analysis) {
-      sections.push('4. ANÁLISE', generatedDoc.analysis, '');
-    }
-
-    sections.push(
-      `${generatedDoc.analysis ? '5.' : '2.'} CONCLUSÃO`,
-      generatedDoc.conclusion,
-      '',
-    );
-
-    if (generatedDoc.missingItems && generatedDoc.missingItems.trim()) {
-      sections.push('[ITENS AUSENTES PARA REVISÃO]', generatedDoc.missingItems, '');
-    }
-
-    sections.push(
-      '---',
-      `${reportData.city}, ${new Date(reportData.date).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' })}`,
-      '',
-      psychoInfo.name,
-      psychoInfo.specialty || '',
-      `CRP: ${psychoInfo.crp}`,
-    );
-
-    return sections.join('\n');
+  const handleDownloadPdf = () => {
+    try {
+      const pdf = createDocumentPdf(generatedDoc, reportData, psychoInfo);
+      downloadDocumentBlob(pdf.output('blob'), `${DOC_DEFINITIONS[reportData.type].label} - ${reportData.patientName}.pdf`);
+      setShowSaveModal(false);
+      toast.success('Documento PDF baixado!');
+    } catch { toast.error('Não foi possível preparar o PDF. Tente novamente.'); }
   };
 
   const handleCopyToClipboard = async () => {
@@ -244,65 +200,23 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
       {/* Document Preview */}
       <div 
         ref={documentRef}
-        className="print-document bg-card rounded-2xl shadow-elevation-lg border border-border p-8 md:p-12"
+        className="print-document bg-white text-black rounded-2xl shadow-elevation-lg border border-border p-8 md:p-12" style={{ fontFamily: '"Times New Roman", Times, serif', fontSize: '12pt', lineHeight: 1.5 }}
       >
         {/* Header */}
         <div className="text-center mb-8 border-b border-border pb-8">
-          <h1 className="text-xl md:text-2xl font-black uppercase tracking-wide mb-2">
+          <h1 className="text-base font-bold uppercase mb-2">
             {generatedDoc.title || DOC_DEFINITIONS[reportData.type].label}
           </h1>
-          <p className="text-sm text-muted-foreground print-hidden-subtitle">
-            Documento gerado em conformidade com a Resolução CFP Nº 06/2019
-          </p>
         </div>
 
         {/* Content Sections */}
-        <div className="space-y-6 text-sm leading-relaxed">
-          {/* Identification */}
-          <section>
-            <h2 className="font-black uppercase text-xs tracking-widest text-muted-foreground mb-3">
-              1. Identificação
-            </h2>
-            <div className="whitespace-pre-wrap">{generatedDoc.identification}</div>
-          </section>
-
-          {/* Demand (if present) */}
-          {generatedDoc.demand && (
-            <section>
-              <h2 className="font-black uppercase text-xs tracking-widest text-muted-foreground mb-3">
-                2. Demanda
-              </h2>
-              <div className="whitespace-pre-wrap">{generatedDoc.demand}</div>
+        <div className="space-y-6 text-justify">
+          {documentSections(reportData.type, generatedDoc).map((section, i) => (
+            <section key={i}>
+              {section.label && <h2 className="font-bold uppercase mb-3">{section.label}</h2>}
+              <div className="whitespace-pre-wrap">{section.content}</div>
             </section>
-          )}
-
-          {/* Procedure (if present) */}
-          {generatedDoc.procedure && (
-            <section>
-              <h2 className="font-black uppercase text-xs tracking-widest text-muted-foreground mb-3">
-                3. Procedimento
-              </h2>
-              <div className="whitespace-pre-wrap">{generatedDoc.procedure}</div>
-            </section>
-          )}
-
-          {/* Analysis (if present) */}
-          {generatedDoc.analysis && (
-            <section>
-              <h2 className="font-black uppercase text-xs tracking-widest text-muted-foreground mb-3">
-                4. Análise
-              </h2>
-              <div className="whitespace-pre-wrap">{generatedDoc.analysis}</div>
-            </section>
-          )}
-
-          {/* Conclusion */}
-          <section>
-            <h2 className="font-black uppercase text-xs tracking-widest text-muted-foreground mb-3">
-              {generatedDoc.analysis ? '5.' : '2.'} Conclusão
-            </h2>
-            <div className="whitespace-pre-wrap">{generatedDoc.conclusion}</div>
-          </section>
+          ))}
 
           {generatedDoc.missingItems && generatedDoc.missingItems.trim() && (
             <section className="mt-6 p-4 border border-dashed border-amber-500/60 rounded-xl bg-amber-50/40">
@@ -317,11 +231,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
         {/* Footer / Signature */}
         <div className="mt-12 pt-8 border-t border-border text-center">
           <p className="text-sm mb-2">
-            {reportData.city}, {new Date(reportData.date).toLocaleDateString('pt-BR', { 
-              day: 'numeric', 
-              month: 'long', 
-              year: 'numeric' 
-            })}
+            {reportData.city}, {documentDate(reportData.date)}
           </p>
           
           <div className="mt-8 inline-block">
@@ -381,7 +291,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
               </button>
 
               <button
-                onClick={() => { setShowSaveModal(false); setShowPrintModal(true); }}
+                onClick={handleDownloadPdf}
                 className="w-full p-4 rounded-xl border-2 border-border hover:border-primary/50 flex items-center gap-4 active-touch transition-all"
               >
                 <div 
@@ -391,8 +301,8 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
                   <Icons.Printer />
                 </div>
                 <div className="text-left">
-                  <p className="font-black">Imprimir / PDF</p>
-                  <p className="text-xs text-muted-foreground">Use "Salvar como PDF" na janela de impressão</p>
+                  <p className="font-black">PDF (.pdf)</p>
+                  <p className="text-xs text-muted-foreground">Arquivo A4 com numeração de páginas e notas bibliográficas</p>
                 </div>
               </button>
             </div>

@@ -58,8 +58,8 @@ const TypeSpecificFields: React.FC<{ reportData: ReportData; setReportData: Reac
           <TextArea label="Estado / Condição Psicológica" value={reportData.demandDescription} onChange={update('demandDescription')} placeholder="Descrição sintética do estado psicológico, condição ou situação (SEM diagnóstico completo)" rows={4} />
           <TextArea label="Conclusão / Afirmação" value={reportData.conclusion} onChange={update('conclusion')} placeholder="Afirmação objetiva sobre a condição atestada" rows={3} />
           <div className="grid grid-cols-2 gap-4">
-            <DateField label="Validade – Início" value={reportData.periodStart || ''} onChange={update('periodStart')} />
-            <DateField label="Validade – Fim" value={reportData.periodEnd || ''} onChange={update('periodEnd')} />
+            <DateField label="Acompanhamento – Início" value={reportData.periodStart || ''} onChange={update('periodStart')} />
+            <DateField label="Acompanhamento – Fim" value={reportData.periodEnd || ''} onChange={update('periodEnd')} />
           </div>
           <p className="text-xs text-muted-foreground px-1">O atestado deve resultar de avaliação psicológica. Informe somente a condição fundamentada nos registros e necessária à finalidade. CID só pode ser incluído se fornecido, tecnicamente justificado e com autorização escrita da pessoa atendida.</p>
         </>
