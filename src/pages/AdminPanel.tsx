@@ -102,7 +102,7 @@ const AdminPanel: React.FC = () => {
   });
 
   const updateStatus = async (item: UserProfile, status: string) => {
-    const { error } = await supabase.from('profiles').update({ subscription_status: status as UserProfile['subscription_status'] }).eq('id', item.id);
+    const { error } = await supabase.from('profiles').update({ subscription_status: status as 'active' | 'inactive' | 'pending' | 'cancelled' | 'trial' }).eq('id', item.id);
     if (error) {
       toast({ title: 'Não foi possível atualizar o acesso', description: error.message, variant: 'destructive' });
       return;
