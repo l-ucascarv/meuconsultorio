@@ -165,7 +165,14 @@ const Auth: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-muted p-4">
+    <div className="min-h-screen grid lg:grid-cols-2 bg-[#f6f7fb]">
+      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-slate-950 p-12 text-white">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(99,102,241,0.38),transparent_38%),radial-gradient(circle_at_90%_80%,rgba(16,185,129,0.18),transparent_35%)]" />
+        <div className="relative flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-2xl bg-white/10"><svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h5M9 14h6M9 18h6"/></svg></div><span className="text-xl font-bold">Meu Consultório</span></div>
+        <div className="relative max-w-xl"><span className="mb-5 inline-flex rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-indigo-100">GESTÃO CLÍNICA EM UM SÓ LUGAR</span><h2 className="text-4xl font-bold leading-tight xl:text-5xl">Mais tempo para cuidar. Menos tempo com burocracia.</h2><p className="mt-6 max-w-lg text-lg leading-relaxed text-slate-300">Organize sua rotina, acompanhe seus pacientes e produza documentos psicológicos com apoio de inteligência artificial.</p><div className="mt-10 grid grid-cols-2 gap-3 text-sm text-slate-200"><div className="rounded-2xl border border-white/10 bg-white/5 p-4">Documentos com estrutura profissional</div><div className="rounded-2xl border border-white/10 bg-white/5 p-4">Agenda e gestão em um só painel</div></div></div>
+        <p className="relative text-xs text-slate-400">Privacidade, organização e praticidade para sua atuação.</p>
+      </aside>
+      <main className="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
       <div className="w-full max-w-md">
         {/* Logo/Brand */}
         <div className="text-center mb-8 lg:text-left">
@@ -367,6 +374,7 @@ const Auth: React.FC = () => {
           <a href="#" className="text-primary hover:underline">Política de Privacidade</a>
         </p>
       </div>
+      </main>
     </div>
   );
 };
