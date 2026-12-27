@@ -1,814 +1,196 @@
-import { friendlyError } from '@/lib/friendlyError';
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { 
-  Users, 
-  CreditCard, 
-  Settings, 
-  ArrowLeft, 
-  Plus, 
-  Search,
-  Edit,
-  Trash2,
-  Check,
-  X,
-  Shield,
-  Mail,
-  Calendar
-} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue 
-} from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { LayoutDashboard, Users, ShieldCheck, Clock3, CreditCard, RefreshCw, Search, CheckCircle2, AlertTriangle, CalendarDays, ArrowLeft, ExternalLink, Activity, UserPlus } from 'lucide-react';
 
-type AdminView = 'users' | 'plans' | 'settings';
+type AdminTab = 'overview' | 'users' | 'access' | 'trials' | 'billing' | 'plans';
+type UserProfile = {
+  id: string; user_id: string; email: string; name: string | null; slug: string | null;
+  crp: string | null; specialty: string | null; subscription_status: string | null;
+  subscription_plan: string | null; created_at: string; consent_accepted?: boolean;
+  must_change_password?: boolean | null;
+};
+type Subscription = {
+  id: string; user_id: string; status: string; environment: string; stripe_customer_id: string;
+  stripe_subscription_id: string; current_period_start: string | null; current_period_end: string | null;
+  cancel_at_period_end: boolean | null; price_id: string | null; product_id: string | null; created_at: string;
+};
+type Plan = { id: string; name: string; description: string | null; price_monthly: number; price_yearly: number | null; is_active: boolean | null; max_patients: number | null; max_documents_per_month: number | null; features: unknown };
 
-interface UserProfile {
-  id: string;
-  user_id: string;
-  email: string;
-  name: string | null;
-  slug: string | null;
-  crp: string | null;
-  specialty: string | null;
-  subscription_status: string | null;
-  subscription_plan: string | null;
-  created_at: string;
-  must_change_password: boolean | null;
-}
+const TRIAL_DAYS = 7;
+const dateFmt = (value?: string | null) => value ? new Date(value).toLocaleDateString('pt-BR') : '—';
+const money = (value?: number | null) => typeof value === 'number' ? value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
+const trialEnd = (createdAt: string) => new Date(new Date(createdAt).getTime() + TRIAL_DAYS * 86400000);
+const daysLeft = (createdAt: string) => Math.ceil((trialEnd(createdAt).getTime() - Date.now()) / 86400000);
 
-interface SubscriptionPlan {
-  id: string;
-  name: string;
-  description: string | null;
-  price_monthly: number;
-  price_yearly: number | null;
-  features: string[];
-  is_active: boolean;
-  max_documents_per_month: number | null;
-  max_patients: number | null;
-}
+const statusLabel: Record<string, string> = {
+  active: 'Ativo', trial: 'Teste grátis', pending: 'Pendente', inactive: 'Inativo',
+  cancelled: 'Cancelado', past_due: 'Pagamento atrasado', unpaid: 'Não pago',
+  incomplete: 'Incompleto', incomplete_expired: 'Expirado', paused: 'Pausado',
+};
+const statusVariant = (status?: string | null): 'default' | 'secondary' | 'destructive' | 'outline' => {
+  if (status === 'active') return 'default';
+  if (status === 'trial') return 'secondary';
+  if (['inactive', 'cancelled', 'past_due', 'unpaid', 'incomplete_expired'].includes(status || '')) return 'destructive';
+  return 'outline';
+};
 
 const AdminPanel: React.FC = () => {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-
-  const [view, setView] = useState<AdminView>('users');
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // Users state
+  const [tab, setTab] = useState<AdminTab>('overview');
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [users, setUsers] = useState<UserProfile[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
-  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
-  const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
-  // Plans state
-  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-  const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
-  const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const loadData = useCallback(async () => {
+    setRefreshing(true);
+    const [usersResult, subsResult, plansResult] = await Promise.all([
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      supabase.from('subscriptions').select('*').order('created_at', { ascending: false }),
+      supabase.from('subscription_plans').select('*').order('price_monthly', { ascending: true }),
+    ]);
+    if (usersResult.error) toast({ title: 'Erro ao carregar inscritos', description: usersResult.error.message, variant: 'destructive' });
+    else setUsers((usersResult.data || []) as UserProfile[]);
+    if (subsResult.error && !/does not exist|schema cache/i.test(subsResult.error.message)) toast({ title: 'Erro ao carregar cobranças', description: subsResult.error.message, variant: 'destructive' });
+    else setSubscriptions((subsResult.data || []) as Subscription[]);
+    if (plansResult.error) toast({ title: 'Erro ao carregar planos', description: plansResult.error.message, variant: 'destructive' });
+    else setPlans((plansResult.data || []) as Plan[]);
+    setRefreshing(false);
+    setLoading(false);
+  }, [toast]);
 
-  // New user form
-  const [newUserForm, setNewUserForm] = useState({
-    email: '',
-    name: '',
-    password: '',
-    subscription_status: 'trial' as const,
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      if (!user) { navigate('/auth', { replace: true }); return; }
+      const { data, error } = await supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' });
+      if (!alive) return;
+      if (error || !data) { setAuthorized(false); navigate('/app', { replace: true }); return; }
+      setAuthorized(true);
+      await loadData();
+    };
+    void check();
+    return () => { alive = false; };
+  }, [user, navigate, loadData]);
+
+  const userById = useMemo(() => new Map(users.map(item => [item.user_id, item])), [users]);
+  const activeUsers = users.filter(item => item.subscription_status === 'active').length;
+  const trialUsers = users.filter(item => item.subscription_status === 'trial').length;
+  const pendingUsers = users.filter(item => ['pending', 'inactive'].includes(item.subscription_status || '')).length;
+  const expiringTrials = users.filter(item => item.subscription_status === 'trial' && daysLeft(item.created_at) >= 0 && daysLeft(item.created_at) <= 3).sort((a,b) => daysLeft(a.created_at)-daysLeft(b.created_at));
+  const expiredTrials = users.filter(item => item.subscription_status === 'trial' && daysLeft(item.created_at) < 0);
+  const activeSubscriptions = subscriptions.filter(item => item.status === 'active').length;
+
+  const filteredUsers = users.filter(item => {
+    const text = [item.name, item.email, item.slug, item.crp].filter(Boolean).join(' ').toLowerCase();
+    return text.includes(query.toLowerCase()) && (statusFilter === 'all' || item.subscription_status === statusFilter);
   });
 
-  // Check admin status
-  useEffect(() => {
-    const checkAdmin = async () => {
-      if (!user) {
-        navigate('/auth');
-        return;
-      }
+  const updateStatus = async (item: UserProfile, status: string) => {
+    const { error } = await supabase.from('profiles').update({ subscription_status: status as 'active' | 'inactive' | 'pending' | 'cancelled' | 'trial' }).eq('id', item.id);
+    if (error) {
+      toast({ title: 'Não foi possível atualizar o acesso', description: error.message, variant: 'destructive' });
+      return;
+    }
+    setUsers(prev => prev.map(userItem => userItem.id === item.id ? { ...userItem, subscription_status: status } : userItem));
+    toast({ title: status === 'active' ? 'Acesso liberado' : 'Status atualizado', description: `O cadastro de ${item.name || item.email} foi atualizado.` });
+  };
 
-      const { data, error } = await supabase
-        .rpc('has_role', { _user_id: user.id, _role: 'admin' });
+  const navItems: { id: AdminTab; label: string; icon: React.ElementType }[] = [
+    { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
+    { id: 'users', label: 'Inscritos', icon: Users },
+    { id: 'access', label: 'Liberações', icon: ShieldCheck },
+    { id: 'trials', label: 'Períodos gratuitos', icon: Clock3 },
+    { id: 'billing', label: 'Cobranças', icon: CreditCard },
+    { id: 'plans', label: 'Planos', icon: Activity },
+  ];
 
-      if (error || !data) {
-        navigate('/app');
-        return;
-      }
+  if (loading || authorized !== true) return <div className="min-h-screen grid place-items-center bg-slate-50"><div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600" /></div>;
 
-      setIsAdmin(true);
-      setIsLoading(false);
-    };
-
-    checkAdmin();
-  }, [user, navigate]);
-
-  // Load data
-  useEffect(() => {
-    if (!isAdmin) return;
-
-    const loadData = async () => {
-      // Load users
-      const { data: usersData, error: usersError } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (!usersError && usersData) {
-        setUsers(usersData as UserProfile[]);
-      }
-
-      // Load plans
-      const { data: plansData, error: plansError } = await supabase
-        .from('subscription_plans')
-        .select('*')
-        .order('price_monthly', { ascending: true });
-
-      if (!plansError && plansData) {
-        setPlans(plansData.map(p => ({
-          ...p,
-          features: (p.features as string[]) || []
-        })));
-      }
-    };
-
-    loadData();
-  }, [isAdmin]);
-
-  // Filter users
-  const filteredUsers = users.filter(u => 
-    u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    u.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    u.slug?.toLowerCase().includes(searchTerm.toLowerCase())
+  const StatCard = ({ title, value, detail, icon: Icon, accent = 'indigo' }: { title: string; value: number | string; detail: string; icon: React.ElementType; accent?: string }) => (
+    <Card className="border-slate-200 shadow-sm"><CardContent className="flex items-start justify-between p-5"><div><p className="text-sm font-medium text-slate-500">{title}</p><p className="mt-2 text-3xl font-black tracking-tight text-slate-900">{value}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></div><span className={`rounded-xl p-3 ${accent === 'emerald' ? 'bg-emerald-50 text-emerald-700' : accent === 'amber' ? 'bg-amber-50 text-amber-700' : accent === 'rose' ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}><Icon className="h-5 w-5" /></span></CardContent></Card>
   );
 
-  // Update user subscription
-  const handleUpdateUser = async () => {
-    if (!selectedUser) return;
-
-    try {
-      const statusValue = selectedUser.subscription_status as 'active' | 'inactive' | 'pending' | 'cancelled' | 'trial' | null;
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          subscription_status: statusValue,
-          subscription_plan: selectedUser.subscription_plan,
-          slug: selectedUser.slug,
-        })
-        .eq('id', selectedUser.id);
-
-      if (error) throw error;
-
-      setUsers(prev => prev.map(u => 
-        u.id === selectedUser.id ? selectedUser : u
-      ));
-
-      toast({
-        title: 'Usuário atualizado',
-        description: 'As alterações foram salvas com sucesso.',
-      });
-
-      setIsUserModalOpen(false);
-    } catch (error) {
-      console.error('Error updating user:', error);
-      toast({
-        title: 'Erro',
-        description: 'Não foi possível atualizar o usuário.',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  // Create new user
-  const handleCreateUser = async () => {
-    try {
-      // Create auth user
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: newUserForm.email,
-        password: newUserForm.password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-        },
-      });
-
-      if (authError) throw authError;
-      if (!authData.user) throw new Error('Usuário não criado');
-
-      // Generate slug from name
-      const slug = newUserForm.name
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '');
-
-      // Create profile
-      const subscriptionStatus = newUserForm.subscription_status as 'active' | 'inactive' | 'pending' | 'cancelled' | 'trial';
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .insert({
-          user_id: authData.user.id,
-          email: newUserForm.email,
-          name: newUserForm.name,
-          slug: slug,
-          must_change_password: true,
-          subscription_status: subscriptionStatus,
-        });
-
-      if (profileError) throw profileError;
-
-      // Add subscriber role
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert({
-          user_id: authData.user.id,
-          role: 'subscriber',
-        });
-
-      if (roleError) throw roleError;
-
-      toast({
-        title: 'Usuário criado!',
-        description: `${newUserForm.name} foi criado com sucesso. Senha temporária: ${newUserForm.password}`,
-      });
-
-      // Reload users
-      const { data: usersData } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (usersData) {
-        setUsers(usersData as UserProfile[]);
-      }
-
-      setIsCreateUserModalOpen(false);
-      setNewUserForm({
-        email: '',
-        name: '',
-        password: '',
-        subscription_status: 'trial',
-      });
-    } catch (error: any) {
-      console.error('Error creating user:', error);
-      toast({
-        title: 'Erro',
-        description: friendlyError(error, 'Não foi possível criar o usuário.'),
-        variant: 'destructive',
-      });
-    }
-  };
-
-  // Update plan
-  const handleUpdatePlan = async () => {
-    if (!selectedPlan) return;
-
-    try {
-      const { error } = await supabase
-        .from('subscription_plans')
-        .update({
-          name: selectedPlan.name,
-          description: selectedPlan.description,
-          price_monthly: selectedPlan.price_monthly,
-          price_yearly: selectedPlan.price_yearly,
-          is_active: selectedPlan.is_active,
-          max_documents_per_month: selectedPlan.max_documents_per_month,
-          max_patients: selectedPlan.max_patients,
-        })
-        .eq('id', selectedPlan.id);
-
-      if (error) throw error;
-
-      setPlans(prev => prev.map(p => 
-        p.id === selectedPlan.id ? selectedPlan : p
-      ));
-
-      toast({
-        title: 'Plano atualizado',
-        description: 'As alterações foram salvas com sucesso.',
-      });
-
-      setIsPlanModalOpen(false);
-    } catch (error) {
-      console.error('Error updating plan:', error);
-      toast({
-        title: 'Erro',
-        description: 'Não foi possível atualizar o plano.',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  const getStatusBadge = (status: string | null) => {
-    const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-      active: 'default',
-      trial: 'secondary',
-      inactive: 'destructive',
-      pending: 'outline',
-      cancelled: 'destructive',
-    };
-
-    const labels: Record<string, string> = {
-      active: 'Ativo',
-      trial: 'Trial',
-      inactive: 'Inativo',
-      pending: 'Pendente',
-      cancelled: 'Cancelado',
-    };
-
-    return (
-      <Badge variant={variants[status || 'inactive'] || 'outline'}>
-        {labels[status || 'inactive'] || status}
-      </Badge>
-    );
-  };
-
-  if (isLoading || !isAdmin) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
+  const UserTable = ({ rows }: { rows: UserProfile[] }) => (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <Table><TableHeader><TableRow className="bg-slate-50 hover:bg-slate-50"><TableHead>Profissional</TableHead><TableHead>Cadastro</TableHead><TableHead>Plano</TableHead><TableHead>Acesso</TableHead><TableHead className="text-right">Ação rápida</TableHead></TableRow></TableHeader>
+        <TableBody>{rows.map(item => <TableRow key={item.id}>
+          <TableCell><div className="font-semibold text-slate-900">{item.name || 'Nome não informado'}</div><div className="text-xs text-slate-500">{item.email}</div>{item.crp && <div className="mt-1 text-xs text-slate-400">CRP {item.crp}</div>}</TableCell>
+          <TableCell className="text-sm text-slate-600">{dateFmt(item.created_at)}</TableCell>
+          <TableCell className="text-sm text-slate-600">{item.subscription_plan || 'Sem plano'}</TableCell>
+          <TableCell><Badge variant={statusVariant(item.subscription_status)}>{statusLabel[item.subscription_status || ''] || item.subscription_status || 'Sem status'}</Badge></TableCell>
+          <TableCell className="text-right"><div className="flex justify-end gap-2"><Select value={item.subscription_status || 'inactive'} onValueChange={value => void updateStatus(item, value)}><SelectTrigger className="h-9 w-[145px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Liberar acesso</SelectItem><SelectItem value="trial">Teste grátis</SelectItem><SelectItem value="pending">Pendente</SelectItem><SelectItem value="inactive">Bloquear acesso</SelectItem><SelectItem value="cancelled">Cancelado</SelectItem></SelectContent></Select></div></TableCell>
+        </TableRow>)}
+        {rows.length === 0 && <TableRow><TableCell colSpan={5} className="py-10 text-center text-slate-500">Nenhum cadastro encontrado.</TableCell></TableRow>}
+        </TableBody>
+      </Table>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-4">
-              <Button 
-                variant="ghost" 
-                size="icon"
-                onClick={() => navigate('/app')}
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-              <div className="flex items-center gap-2">
-                <Shield className="w-6 h-6 text-primary" />
-                <h1 className="text-xl font-bold">Painel Admin</h1>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">
-                {profile?.email}
-              </span>
-            </div>
-          </div>
+    <div className="min-h-screen bg-[#f7f8fc] text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1500px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3"><Button variant="ghost" size="icon" onClick={() => navigate('/app')}><ArrowLeft className="h-5 w-5" /></Button><span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-950 text-white"><ShieldCheck className="h-5 w-5" /></span><div><h1 className="font-bold leading-tight">Administração</h1><p className="text-xs text-slate-500">Meu Consultório • Central de gestão</p></div></div>
+          <div className="flex items-center gap-3"><span className="hidden text-sm text-slate-500 sm:block">{profile?.email || user?.email}</span><Button variant="outline" size="sm" onClick={() => void loadData()} disabled={refreshing}><RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />Atualizar</Button></div>
         </div>
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Navigation Tabs */}
-        <div className="flex gap-2 mb-8 border-b border-border pb-4">
-          <Button
-            variant={view === 'users' ? 'default' : 'ghost'}
-            onClick={() => setView('users')}
-            className="gap-2"
-          >
-            <Users className="w-4 h-4" />
-            Usuários
-          </Button>
-          <Button
-            variant={view === 'plans' ? 'default' : 'ghost'}
-            onClick={() => setView('plans')}
-            className="gap-2"
-          >
-            <CreditCard className="w-4 h-4" />
-            Planos
-          </Button>
-          <Button
-            variant={view === 'settings' ? 'default' : 'ghost'}
-            onClick={() => setView('settings')}
-            className="gap-2"
-          >
-            <Settings className="w-4 h-4" />
-            Configurações
-          </Button>
-        </div>
+      <div className="mx-auto grid max-w-[1500px] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[230px_minmax(0,1fr)] lg:px-8">
+        <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Menu administrativo</p>
+          <nav className="grid grid-cols-2 gap-1 lg:grid-cols-1">{navItems.map(item => <button key={item.id} onClick={() => setTab(item.id)} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${tab === item.id ? 'bg-slate-950 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}`}><item.icon className="h-4 w-4" />{item.label}{item.id === 'trials' && expiringTrials.length > 0 && <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">{expiringTrials.length}</span>}</button>)}</nav>
+          <div className="mt-4 rounded-xl bg-indigo-50 p-3"><p className="text-xs font-bold text-indigo-900">Resumo da operação</p><p className="mt-1 text-xs leading-relaxed text-indigo-700">Acompanhe cadastros, acessos, testes gratuitos e assinaturas em um único lugar.</p></div>
+        </aside>
 
-        {/* Users View */}
-        {view === 'users' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row gap-4 justify-between">
-              <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Buscar por nome, email ou slug..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-              <Button onClick={() => setIsCreateUserModalOpen(true)} className="gap-2">
-                <Plus className="w-4 h-4" />
-                Novo Usuário
-              </Button>
+        <main className="min-w-0 space-y-6">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">Painel de controle</p><h2 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{navItems.find(item => item.id === tab)?.label}</h2><p className="mt-1 text-sm text-slate-500">Dados atualizados diretamente do cadastro e do módulo de assinaturas.</p></div><p className="text-xs text-slate-400">Atualizado em {new Date().toLocaleString('pt-BR')}</p></div>
+
+          {tab === 'overview' && <>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatCard title="Total de inscritos" value={users.length} detail="Cadastros na plataforma" icon={Users} />
+              <StatCard title="Acessos ativos" value={activeUsers} detail="Usuários liberados" icon={CheckCircle2} accent="emerald" />
+              <StatCard title="Em teste gratuito" value={trialUsers} detail="Período de avaliação" icon={Clock3} accent="amber" />
+              <StatCard title="Aguardando liberação" value={pendingUsers} detail="Pendentes ou inativos" icon={ShieldCheck} accent="rose" />
             </div>
-
-            <div className="border border-border rounded-xl overflow-hidden bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Usuário</TableHead>
-                    <TableHead>Slug</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Plano</TableHead>
-                    <TableHead>Criado em</TableHead>
-                    <TableHead className="w-[100px]">Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredUsers.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">{user.name || 'Sem nome'}</p>
-                          <p className="text-sm text-muted-foreground">{user.email}</p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {user.slug ? (
-                          <code className="text-xs bg-muted px-2 py-1 rounded">
-                            /{user.slug}
-                          </code>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {getStatusBadge(user.subscription_status)}
-                      </TableCell>
-                      <TableCell>
-                        {user.subscription_plan || '—'}
-                      </TableCell>
-                      <TableCell>
-                        {new Date(user.created_at).toLocaleDateString('pt-BR')}
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setSelectedUser(user);
-                            setIsUserModalOpen(true);
-                          }}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-
-              {filteredUsers.length === 0 && (
-                <div className="p-8 text-center text-muted-foreground">
-                  Nenhum usuário encontrado
-                </div>
-              )}
+            <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+              <Card className="border-slate-200 shadow-sm"><CardHeader className="flex flex-row items-center justify-between"><CardTitle className="text-base">Atenção necessária</CardTitle><AlertTriangle className="h-5 w-5 text-amber-500" /></CardHeader><CardContent className="space-y-3">
+                <button onClick={() => setTab('trials')} className="flex w-full items-center justify-between rounded-xl border border-amber-100 bg-amber-50 p-4 text-left transition hover:bg-amber-100"><span><span className="block text-sm font-bold text-amber-950">Testes encerrando em até 3 dias</span><span className="mt-1 block text-xs text-amber-800">Acompanhe e entre em contato antes do fim do período.</span></span><strong className="text-2xl text-amber-900">{expiringTrials.length}</strong></button>
+                <button onClick={() => setTab('access')} className="flex w-full items-center justify-between rounded-xl border border-rose-100 bg-rose-50 p-4 text-left transition hover:bg-rose-100"><span><span className="block text-sm font-bold text-rose-950">Cadastros sem acesso ativo</span><span className="mt-1 block text-xs text-rose-800">Revise solicitações e libere quando apropriado.</span></span><strong className="text-2xl text-rose-900">{pendingUsers}</strong></button>
+                <button onClick={() => setTab('billing')} className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 text-left transition hover:bg-slate-100"><span><span className="block text-sm font-bold text-slate-900">Assinaturas registradas</span><span className="mt-1 block text-xs text-slate-600">Confira status e período atual no Stripe.</span></span><strong className="text-2xl text-slate-900">{subscriptions.length}</strong></button>
+              </CardContent></Card>
+              <Card className="border-slate-200 shadow-sm"><CardHeader><CardTitle className="text-base">Visão das assinaturas</CardTitle></CardHeader><CardContent className="space-y-4"><div className="flex items-center justify-between"><span className="text-sm text-slate-600">Assinaturas ativas</span><strong className="text-xl">{activeSubscriptions}</strong></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: subscriptions.length ? `${Math.min(100, activeSubscriptions / subscriptions.length * 100)}%` : '0%' }} /></div><div className="flex items-center justify-between text-xs text-slate-500"><span>{subscriptions.length} registros</span><span>{subscriptions.length ? Math.round(activeSubscriptions / subscriptions.length * 100) : 0}% ativos</span></div><div className="border-t border-slate-100 pt-4"><div className="flex items-center justify-between"><span className="text-sm text-slate-600">Testes expirados</span><strong>{expiredTrials.length}</strong></div><div className="mt-3 flex items-center justify-between"><span className="text-sm text-slate-600">Planos disponíveis</span><strong>{plans.filter(p => p.is_active).length}</strong></div></div><Button className="w-full" variant="outline" onClick={() => setTab('billing')}>Ver cobranças e assinaturas <ExternalLink className="ml-2 h-4 w-4" /></Button></CardContent></Card>
             </div>
+            <Card className="border-slate-200 shadow-sm"><CardHeader className="flex flex-row items-center justify-between"><CardTitle className="text-base">Inscritos recentes</CardTitle><Button variant="ghost" size="sm" onClick={() => setTab('users')}>Ver todos</Button></CardHeader><CardContent><UserTable rows={users.slice(0, 6)} /></CardContent></Card>
+          </>}
 
-            <p className="text-sm text-muted-foreground">
-              Total: {filteredUsers.length} usuário(s)
-            </p>
-          </div>
-        )}
+          {tab === 'users' && <Card className="border-slate-200 shadow-sm"><CardHeader><CardTitle className="text-base">Todos os inscritos</CardTitle><p className="text-sm text-slate-500">Pesquise por nome, e-mail, slug ou CRP e filtre pelo status da conta.</p></CardHeader><CardContent className="space-y-4"><div className="flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar profissional..." className="pl-9" /></div><Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger className="w-full sm:w-48"><SelectValue placeholder="Filtrar status" /></SelectTrigger><SelectContent><SelectItem value="all">Todos os status</SelectItem><SelectItem value="active">Ativos</SelectItem><SelectItem value="trial">Teste grátis</SelectItem><SelectItem value="pending">Pendentes</SelectItem><SelectItem value="inactive">Inativos</SelectItem><SelectItem value="cancelled">Cancelados</SelectItem></SelectContent></Select></div><UserTable rows={filteredUsers} /><p className="text-xs text-slate-500">Exibindo {filteredUsers.length} de {users.length} inscritos.</p></CardContent></Card>}
 
-        {/* Plans View */}
-        {view === 'plans' && (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {plans.map((plan) => (
-              <div
-                key={plan.id}
-                className={`border rounded-2xl p-6 bg-card ${
-                  !plan.is_active ? 'opacity-60' : ''
-                }`}
-              >
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <h3 className="text-lg font-bold">{plan.name}</h3>
-                    <p className="text-sm text-muted-foreground">{plan.description}</p>
-                  </div>
-                  {!plan.is_active && (
-                    <Badge variant="outline">Inativo</Badge>
-                  )}
-                </div>
+          {tab === 'access' && <Card className="border-slate-200 shadow-sm"><CardHeader><CardTitle className="text-base">Central de liberações</CardTitle><p className="text-sm text-slate-500">Libere, suspenda ou altere o acesso de cada profissional. A alteração é aplicada imediatamente no perfil.</p></CardHeader><CardContent className="space-y-4"><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-800">Liberados</p><p className="mt-1 text-2xl font-black text-emerald-950">{activeUsers}</p></div><div className="rounded-xl bg-amber-50 p-4"><p className="text-xs font-semibold text-amber-800">Em análise / pendentes</p><p className="mt-1 text-2xl font-black text-amber-950">{users.filter(u => u.subscription_status === 'pending').length}</p></div><div className="rounded-xl bg-rose-50 p-4"><p className="text-xs font-semibold text-rose-800">Inativos / bloqueados</p><p className="mt-1 text-2xl font-black text-rose-950">{users.filter(u => ['inactive','cancelled'].includes(u.subscription_status || '')).length}</p></div></div><UserTable rows={users.filter(u => u.subscription_status !== 'active')} /></CardContent></Card>}
 
-                <div className="mb-4">
-                  <span className="text-3xl font-black">
-                    R$ {plan.price_monthly.toFixed(2).replace('.', ',')}
-                  </span>
-                  <span className="text-muted-foreground">/mês</span>
-                </div>
+          {tab === 'trials' && <div className="space-y-4"><div className="grid gap-4 sm:grid-cols-3"><StatCard title="Em avaliação" value={trialUsers} detail={`Prazo padrão: ${TRIAL_DAYS} dias`} icon={Clock3} accent="amber" /><StatCard title="Encerram em até 3 dias" value={expiringTrials.length} detail="Prioridade de contato" icon={CalendarDays} accent="rose" /><StatCard title="Prazo ultrapassado" value={expiredTrials.length} detail="Requer acompanhamento" icon={AlertTriangle} /></div><Card className="border-slate-200 shadow-sm"><CardHeader><CardTitle className="text-base">Acompanhamento dos testes gratuitos</CardTitle><p className="text-sm text-slate-500">O prazo é estimado a partir da data de criação do cadastro (7 dias). Não substitui uma data de trial configurada pelo gateway.</p></CardHeader><CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Profissional</TableHead><TableHead>Início</TableHead><TableHead>Previsão de término</TableHead><TableHead>Tempo restante</TableHead><TableHead>Ação</TableHead></TableRow></TableHeader><TableBody>{users.filter(u => u.subscription_status === 'trial').sort((a,b) => trialEnd(a.created_at).getTime()-trialEnd(b.created_at).getTime()).map(item => { const left = daysLeft(item.created_at); return <TableRow key={item.id}><TableCell><p className="font-semibold">{item.name || 'Sem nome'}</p><p className="text-xs text-slate-500">{item.email}</p></TableCell><TableCell>{dateFmt(item.created_at)}</TableCell><TableCell>{trialEnd(item.created_at).toLocaleDateString('pt-BR')}</TableCell><TableCell><Badge variant={left < 0 ? 'destructive' : left <= 3 ? 'secondary' : 'outline'}>{left < 0 ? `Encerrado há ${Math.abs(left)} dia(s)` : left === 0 ? 'Encerra hoje' : `${left} dia(s)`}</Badge></TableCell><TableCell><Button size="sm" onClick={() => void updateStatus(item, 'active')}>Converter em ativo</Button></TableCell></TableRow>})}{trialUsers === 0 && <TableRow><TableCell colSpan={5} className="py-10 text-center text-slate-500">Nenhum usuário em período gratuito.</TableCell></TableRow>}</TableBody></Table></div></CardContent></Card></div>}
 
-                <ul className="space-y-2 mb-6">
-                  {plan.features.map((feature, i) => (
-                    <li key={i} className="flex items-center gap-2 text-sm">
-                      <Check className="w-4 h-4 text-primary" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
+          {tab === 'billing' && <Card className="border-slate-200 shadow-sm"><CardHeader><CardTitle className="text-base">Cobranças e assinaturas</CardTitle><p className="text-sm text-slate-500">Acompanhamento dos registros sincronizados com o Stripe, incluindo status, ambiente e período contratado.</p></CardHeader><CardContent><div className="mb-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-800">Ativas</p><p className="mt-1 text-2xl font-black text-emerald-950">{subscriptions.filter(s => s.status === 'active').length}</p></div><div className="rounded-xl bg-amber-50 p-4"><p className="text-xs font-semibold text-amber-800">Aguardando / incompletas</p><p className="mt-1 text-2xl font-black text-amber-950">{subscriptions.filter(s => ['incomplete','trialing','past_due'].includes(s.status)).length}</p></div><div className="rounded-xl bg-rose-50 p-4"><p className="text-xs font-semibold text-rose-800">Canceladas / não pagas</p><p className="mt-1 text-2xl font-black text-rose-950">{subscriptions.filter(s => ['canceled','unpaid'].includes(s.status)).length}</p></div></div><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Cliente</TableHead><TableHead>Status Stripe</TableHead><TableHead>Ambiente</TableHead><TableHead>Período atual</TableHead><TableHead>Renovação</TableHead><TableHead>Assinatura</TableHead></TableRow></TableHeader><TableBody>{subscriptions.map(sub => { const linked = userById.get(sub.user_id); return <TableRow key={sub.id}><TableCell><p className="font-semibold">{linked?.name || 'Usuário'}</p><p className="text-xs text-slate-500">{linked?.email || sub.user_id.slice(0,8)}</p></TableCell><TableCell><Badge variant={statusVariant(sub.status)}>{statusLabel[sub.status] || sub.status}</Badge></TableCell><TableCell><Badge variant="outline">{sub.environment || '—'}</Badge></TableCell><TableCell className="text-xs text-slate-600">{dateFmt(sub.current_period_start)} – {dateFmt(sub.current_period_end)}</TableCell><TableCell className="text-sm">{sub.cancel_at_period_end ? 'Cancela ao fim do período' : 'Renovação automática'}</TableCell><TableCell><span className="font-mono text-xs text-slate-500">{sub.stripe_subscription_id.slice(0, 15)}…</span></TableCell></TableRow>})}{subscriptions.length === 0 && <TableRow><TableCell colSpan={6} className="py-10 text-center text-slate-500">Nenhum registro de assinatura encontrado.</TableCell></TableRow>}</TableBody></Table></div><p className="mt-4 text-xs text-slate-500">Valores de faturas, links de pagamento e histórico de tentativas dependem de uma tabela de invoices ou integração de cobrança adicional. Esta tela apresenta os dados de assinatura que existem no banco.</p></CardContent></Card>}
 
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => {
-                    setSelectedPlan(plan);
-                    setIsPlanModalOpen(true);
-                  }}
-                >
-                  <Edit className="w-4 h-4 mr-2" />
-                  Editar Plano
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Settings View */}
-        {view === 'settings' && (
-          <div className="max-w-2xl">
-            <div className="bg-card border border-border rounded-2xl p-6">
-              <h2 className="text-lg font-bold mb-4">Configurações do Sistema</h2>
-              <p className="text-muted-foreground">
-                Configurações avançadas estarão disponíveis em breve.
-              </p>
-            </div>
-          </div>
-        )}
+          {tab === 'plans' && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{plans.map(plan => <Card key={plan.id} className="border-slate-200 shadow-sm"><CardHeader className="flex flex-row items-start justify-between"><div><CardTitle>{plan.name}</CardTitle><p className="mt-1 text-sm text-slate-500">{plan.description || 'Plano de assinatura'}</p></div><Badge variant={plan.is_active ? 'default' : 'outline'}>{plan.is_active ? 'Publicado' : 'Inativo'}</Badge></CardHeader><CardContent><p className="text-3xl font-black">{money(plan.price_monthly)}<span className="text-sm font-medium text-slate-500">/mês</span></p><div className="mt-4 space-y-2 text-sm text-slate-600"><p>Pacientes: {plan.max_patients ?? 'Ilimitados'}</p><p>Documentos/mês: {plan.max_documents_per_month ?? 'Ilimitados'}</p>{plan.price_yearly && <p>Plano anual: {money(plan.price_yearly)}</p>}</div></CardContent></Card>)}{plans.length === 0 && <Card><CardContent className="p-8 text-center text-slate-500">Nenhum plano cadastrado.</CardContent></Card>}</div>}
+        </main>
       </div>
-
-      {/* Edit User Modal */}
-      <Dialog open={isUserModalOpen} onOpenChange={setIsUserModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar Usuário</DialogTitle>
-          </DialogHeader>
-
-          {selectedUser && (
-            <div className="space-y-4 py-4">
-              <div>
-                <label className="text-sm font-medium">Nome</label>
-                <p className="text-muted-foreground">{selectedUser.name || 'Sem nome'}</p>
-              </div>
-
-              <div>
-                <label className="text-sm font-medium">Email</label>
-                <p className="text-muted-foreground">{selectedUser.email}</p>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Slug (URL personalizada)</label>
-                <Input
-                  value={selectedUser.slug || ''}
-                  onChange={(e) => setSelectedUser({
-                    ...selectedUser,
-                    slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')
-                  })}
-                  placeholder="nome-do-usuario"
-                />
-                <p className="text-xs text-muted-foreground">
-                  URL: {window.location.origin}/{selectedUser.slug || 'slug'}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Status da Assinatura</label>
-                <Select
-                  value={selectedUser.subscription_status || 'inactive'}
-                  onValueChange={(value) => setSelectedUser({
-                    ...selectedUser,
-                    subscription_status: value
-                  })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Ativo</SelectItem>
-                    <SelectItem value="trial">Trial</SelectItem>
-                    <SelectItem value="inactive">Inativo</SelectItem>
-                    <SelectItem value="pending">Pendente</SelectItem>
-                    <SelectItem value="cancelled">Cancelado</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Plano</label>
-                <Select
-                  value={selectedUser.subscription_plan || ''}
-                  onValueChange={(value) => setSelectedUser({
-                    ...selectedUser,
-                    subscription_plan: value
-                  })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione um plano" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {plans.map((plan) => (
-                      <SelectItem key={plan.id} value={plan.name}>
-                        {plan.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsUserModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleUpdateUser}>
-              Salvar Alterações
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Create User Modal */}
-      <Dialog open={isCreateUserModalOpen} onOpenChange={setIsCreateUserModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Criar Novo Usuário</DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Nome Completo</label>
-              <Input
-                value={newUserForm.name}
-                onChange={(e) => setNewUserForm({ ...newUserForm, name: e.target.value })}
-                placeholder="Nome do profissional"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Email</label>
-              <Input
-                type="email"
-                value={newUserForm.email}
-                onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
-                placeholder="email@exemplo.com"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Senha Temporária</label>
-              <Input
-                type="text"
-                value={newUserForm.password}
-                onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
-                placeholder="Senha de primeiro acesso"
-              />
-              <p className="text-xs text-muted-foreground">
-                O usuário será obrigado a trocar a senha no primeiro login.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Status Inicial</label>
-              <Select
-                value={newUserForm.subscription_status}
-                onValueChange={(value: any) => setNewUserForm({ 
-                  ...newUserForm, 
-                  subscription_status: value 
-                })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Ativo</SelectItem>
-                  <SelectItem value="trial">Trial</SelectItem>
-                  <SelectItem value="pending">Pendente</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateUserModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleCreateUser}>
-              Criar Usuário
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Plan Modal */}
-      <Dialog open={isPlanModalOpen} onOpenChange={setIsPlanModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar Plano</DialogTitle>
-          </DialogHeader>
-
-          {selectedPlan && (
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Nome do Plano</label>
-                <Input
-                  value={selectedPlan.name}
-                  onChange={(e) => setSelectedPlan({ ...selectedPlan, name: e.target.value })}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Descrição</label>
-                <Input
-                  value={selectedPlan.description || ''}
-                  onChange={(e) => setSelectedPlan({ ...selectedPlan, description: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Preço Mensal (R$)</label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={selectedPlan.price_monthly}
-                    onChange={(e) => setSelectedPlan({ 
-                      ...selectedPlan, 
-                      price_monthly: parseFloat(e.target.value) || 0 
-                    })}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Preço Anual (R$)</label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={selectedPlan.price_yearly || ''}
-                    onChange={(e) => setSelectedPlan({ 
-                      ...selectedPlan, 
-                      price_yearly: parseFloat(e.target.value) || null 
-                    })}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="is_active"
-                  checked={selectedPlan.is_active}
-                  onChange={(e) => setSelectedPlan({ 
-                    ...selectedPlan, 
-                    is_active: e.target.checked 
-                  })}
-                  className="rounded"
-                />
-                <label htmlFor="is_active" className="text-sm">
-                  Plano ativo
-                </label>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPlanModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button onClick={handleUpdatePlan}>
-              Salvar Alterações
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };
-
 export default AdminPanel;
