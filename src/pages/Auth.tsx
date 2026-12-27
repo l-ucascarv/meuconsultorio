@@ -168,7 +168,7 @@ const Auth: React.FC = () => {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-muted p-4">
       <div className="w-full max-w-md">
         {/* Logo/Brand */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-8 lg:text-left">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary text-primary-foreground mb-4">
             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -186,11 +186,11 @@ const Auth: React.FC = () => {
             {isLogin ? 'Entrar na sua conta' : 'Criar nova conta'}
           </h2>
 
-          <div className="flex flex-col items-center gap-4 mb-6">
+          <div className="flex flex-col items-center gap-3 mb-6">
             <GoogleSignInButton disabled={isLoading} />
             <button type="button" onClick={() => setShowEmailForm(!showEmailForm)}
               aria-expanded={showEmailForm} aria-controls="email-login-form"
-              className="w-full py-3 px-4 rounded-xl border border-border font-medium hover:bg-muted transition-all"
+              className="w-full py-3 px-4 rounded-xl border border-border bg-background font-semibold hover:bg-muted transition-all"
               disabled={isLoading}>
               {showEmailForm ? 'Ocultar formulário de e-mail' : 'Entrar com e-mail'}
             </button>
