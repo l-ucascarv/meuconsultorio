@@ -21,112 +21,68 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const palette = COLOR_PALETTES[psychoInfo.primaryColor];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 py-4 page-enter">
-      {/* Hero Section */}
-      <div 
-        className="relative overflow-hidden rounded-3xl p-8 text-white"
-        style={{ background: `linear-gradient(135deg, ${palette.hex} 0%, ${palette.hex}dd 100%)` }}
-      >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2" />
-        <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/2" />
-        
-        <div className="relative z-10">
-          <p className="text-white/80 font-medium mb-1">Bem-vindo(a) de volta,</p>
-          <h1 className="text-2xl md:text-3xl font-black">
-            {psychoInfo.name || 'Psicólogo(a)'}
-          </h1>
-          <p className="text-white/70 text-sm mt-2">
-            {psychoInfo.crp ? `CRP: ${psychoInfo.crp}` : 'Configure seu perfil para começar'}
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6 py-5 page-enter md:space-y-8 md:py-8">
+      <header className="space-y-1">
+        <p className="text-sm text-muted-foreground">Bem-vindo(a),</p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+          {psychoInfo.name || 'Seu consultório'}
+        </h1>
+        {psychoInfo.crp && <p className="text-sm text-muted-foreground">CRP: {psychoInfo.crp}</p>}
+      </header>
 
-
-      {/* Quick Actions */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-black px-1">Ações Rápidas</h2>
-        
-        <div className="grid grid-cols-2 gap-4">
-          <button
-            onClick={() => setView('create')}
-            className="card-elevated p-6 flex flex-col items-center gap-3 active-touch hover:shadow-elevation-lg transition-shadow"
-          >
-            <div 
-              className="w-14 h-14 rounded-2xl flex items-center justify-center"
-              style={{ background: `${palette.hex}15` }}
-            >
-              <div style={{ color: palette.hex }}>
-                <Icons.FileText />
-              </div>
-            </div>
-            <span className="font-bold text-sm">Novo Documento</span>
-          </button>
-          
-          <button
-            onClick={() => setView('patients')}
-            className="card-elevated p-6 flex flex-col items-center gap-3 active-touch hover:shadow-elevation-lg transition-shadow"
-          >
-            <div 
-              className="w-14 h-14 rounded-2xl flex items-center justify-center"
-              style={{ background: `${palette.hex}15` }}
-            >
-              <div style={{ color: palette.hex }}>
-                <Icons.Users />
-              </div>
-            </div>
-            <span className="font-bold text-sm">Ver Pacientes</span>
-          </button>
-          
-          <button
-            onClick={() => setView('agenda')}
-            className="card-elevated p-6 flex flex-col items-center gap-3 active-touch hover:shadow-elevation-lg transition-shadow"
-          >
-            <div 
-              className="w-14 h-14 rounded-2xl flex items-center justify-center"
-              style={{ background: `${palette.hex}15` }}
-            >
-              <div style={{ color: palette.hex }}>
-                <Icons.Calendar />
-              </div>
-            </div>
-            <span className="font-bold text-sm">Agenda</span>
-          </button>
-          
-          <button
-            onClick={() => setView('financial')}
-            className="card-elevated p-6 flex flex-col items-center gap-3 active-touch hover:shadow-elevation-lg transition-shadow"
-          >
-            <div 
-              className="w-14 h-14 rounded-2xl flex items-center justify-center"
-              style={{ background: `${palette.hex}15` }}
-            >
-              <div style={{ color: palette.hex }}>
-                <Icons.Wallet />
-              </div>
-            </div>
-            <span className="font-bold text-sm">Financeiro</span>
-          </button>
-        </div>
-      </div>
-
-      {/* CFP Info Card */}
-      <div className="card-elevated p-6">
-        <div className="flex items-start gap-4">
-          <div 
-            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: `${palette.hex}15` }}
-          >
-            <Icons.ClipboardList />
+      <section aria-labelledby="home-primary-action" className="rounded-2xl border border-border bg-card p-5 shadow-sm md:p-6">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: `${palette.hex}14`, color: palette.hex }}>
+            <Icons.FileText />
           </div>
+          <div className="min-w-0 flex-1">
+            <h2 id="home-primary-action" className="font-semibold text-foreground">Precisa preparar um documento?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Comece por aqui e encontre seus pacientes durante o preenchimento.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setView('create')}
+          className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 sm:w-auto"
+          style={{ backgroundColor: palette.hex }}
+        >
+          <Icons.PlusCircle />
+          Novo documento
+        </button>
+      </section>
+
+      <section aria-labelledby="home-summary">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 id="home-summary" className="text-base font-semibold text-foreground">Resumo do consultório</h2>
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <p className="text-xs text-muted-foreground">Pacientes</p>
+            <p className="mt-2 text-xl font-semibold tabular-nums text-foreground">{patientsCount}</p>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <p className="text-xs text-muted-foreground">Hoje</p>
+            <p className="mt-2 text-xl font-semibold tabular-nums text-foreground">{appointmentsToday}</p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">atendimentos</p>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+            <p className="text-xs text-muted-foreground">Documentos</p>
+            <p className="mt-2 text-xl font-semibold tabular-nums text-foreground">{reportsCount}</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl bg-muted/50 px-4 py-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 text-muted-foreground"><Icons.ClipboardList /></span>
           <div>
-            <h3 className="font-black text-sm mb-1">Conformidade CFP</h3>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Todos os documentos gerados seguem a Resolução CFP Nº 06/2019 e normas ABNT 
-              para garantir a conformidade profissional.
+            <h2 className="text-sm font-semibold text-foreground">Organização e responsabilidade profissional</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+              Mantenha registros, documentos e informações clínicas organizados. Revise todo documento antes de utilizá-lo.
             </p>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
