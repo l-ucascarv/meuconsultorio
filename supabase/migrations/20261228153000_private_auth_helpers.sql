@@ -29,7 +29,7 @@ BEGIN
   is_admin := COALESCE(private.has_role((SELECT auth.uid()), 'admin'::public.app_role), false);
   IF trusted_server OR is_admin THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN
-    NEW.subscription_status := 'pending'::public.subscription_status;
+    NEW.subscription_status := CASE WHEN NEW.subscription_status = 'trial'::public.subscription_status THEN 'trial'::public.subscription_status ELSE 'pending'::public.subscription_status END;
     NEW.subscription_plan := NULL;
     RETURN NEW;
   END IF;
