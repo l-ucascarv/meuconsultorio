@@ -21,7 +21,7 @@ const Index: React.FC = () => {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8">
           <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-3 text-left">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/20"><FileText className="h-5 w-5" /></span>
-            <span><span className="block text-base font-extrabold tracking-tight">Meu Consultório</span><span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Gestão para psicólogos</span></span>
+            <span><span className="block text-base font-extrabold tracking-tight">Meu Consultório</span><span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Gestão para sua clínica</span></span>
           </button>
           <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
             <a href="#recursos" className="transition hover:text-indigo-600">Recursos</a><a href="#documentos" className="transition hover:text-indigo-600">Documentos</a><a href="#pricing" className="transition hover:text-indigo-600">Planos</a>
