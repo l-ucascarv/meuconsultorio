@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { format, startOfMonth, endOfMonth, subMonths, addMonths, startOfYear, endOfYear, eachMonthOfInterval } from 'date-fns';
+import { format, parseISO, startOfMonth, endOfMonth, subMonths, addMonths, startOfYear, endOfYear, eachMonthOfInterval } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { PrimaryColor } from '../../types/psicodoc';
 import { COLOR_PALETTES } from '../../constants/psicodoc';
@@ -88,7 +88,7 @@ export const FinancialView: React.FC<FinancialViewProps> = ({
 
   const monthTransactions = useMemo(() => {
     return transactions.filter(t => {
-      const date = new Date(t.transactionDate);
+      const date = parseISO(t.transactionDate);
       return date >= monthStart && date <= monthEnd;
     });
   }, [transactions, monthStart, monthEnd]);
@@ -113,7 +113,7 @@ export const FinancialView: React.FC<FinancialViewProps> = ({
       const monthE = endOfMonth(month);
       
       const monthTx = transactions.filter(t => {
-        const date = new Date(t.transactionDate);
+        const date = parseISO(t.transactionDate);
         return date >= monthS && date <= monthE;
       });
 
@@ -162,7 +162,7 @@ export const FinancialView: React.FC<FinancialViewProps> = ({
       const ms = startOfMonth(month);
       const me = endOfMonth(month);
       const monthTx = transactions.filter(t => {
-        const d = new Date(t.transactionDate);
+        const d = parseISO(t.transactionDate);
         return d >= ms && d <= me;
       });
 
