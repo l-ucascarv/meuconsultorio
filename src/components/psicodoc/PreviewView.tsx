@@ -156,7 +156,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
       <div className="no-print flex items-center justify-between gap-4 mb-6 px-2">
         <button 
           onClick={onBack}
-          className="p-2 rounded-xl bg-muted active-touch"
+          aria-label="Voltar para edição" className="icon-button bg-muted active-touch"
         >
           <Icons.ArrowLeft />
         </button>
@@ -164,7 +164,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowShareModal(true)}
-            className="p-3 rounded-xl bg-muted active-touch flex items-center gap-2"
+            aria-label="Compartilhar documento" className="icon-button bg-muted active-touch flex items-center gap-2"
             title="Compartilhar"
           >
             <Icons.Share />
@@ -172,7 +172,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
           
           <button
             onClick={() => setShowPrintModal(true)}
-            className="p-3 rounded-xl bg-muted active-touch flex items-center gap-2"
+            aria-label="Imprimir documento" className="icon-button bg-muted active-touch flex items-center gap-2"
           >
             <Icons.Printer />
             <span className="hidden md:inline font-bold text-sm">Imprimir</span>
@@ -180,7 +180,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
           
           <button
             onClick={() => setShowSaveModal(true)}
-            className="p-3 rounded-xl bg-muted active-touch flex items-center gap-2"
+            aria-label="Baixar documento" className="icon-button bg-muted active-touch flex items-center gap-2"
           >
             <Icons.Download />
             <span className="hidden md:inline font-bold text-sm">Baixar</span>
@@ -188,7 +188,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
           
           <button
             onClick={handleSaveAndClose}
-            className="p-3 rounded-xl text-white active-touch flex items-center gap-2"
+            aria-label="Salvar documento" className="icon-button px-3 rounded-xl text-white active-touch flex items-center gap-2"
             style={{ background: palette.hex }}
           >
             <Icons.Check />
@@ -200,7 +200,7 @@ export const PreviewView: React.FC<PreviewViewProps> = ({
       {/* Document Preview */}
       <div 
         ref={documentRef}
-        className="print-document bg-white text-black rounded-2xl shadow-elevation-lg border border-border p-8 md:p-12" style={{ fontFamily: '"Times New Roman", Times, serif', fontSize: '12pt', lineHeight: 1.5 }}
+        className="print-document bg-white text-black rounded-2xl shadow-elevation-lg border border-border p-4 sm:p-6 md:p-12" style={{ fontFamily: '"Times New Roman", Times, serif', fontSize: '12pt', lineHeight: 1.5 }}
       >
         {/* Header */}
         <div className="text-center mb-8 border-b border-border pb-8">
