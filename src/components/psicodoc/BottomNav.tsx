@@ -36,9 +36,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({ view, setView, primaryColo
         <div
           className="fixed inset-0 z-[60] bg-black/20"
           onClick={() => setShowMore(false)}
-          onKeyDown={event => {
-            if (event.key === 'Escape') setShowMore(false);
-          }}
         >
           <div className="absolute inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] mx-auto max-w-lg">
             <div
