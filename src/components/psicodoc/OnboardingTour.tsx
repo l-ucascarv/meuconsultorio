@@ -107,9 +107,9 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ primaryColor, on
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="onboarding-tour-title">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleSkip} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" aria-hidden="true" />
 
       {/* Tour Card */}
       <div
@@ -153,7 +153,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ primaryColor, on
           </div>
 
           {/* Text */}
-          <h3 className="text-xl font-black text-center mb-3">{current.title}</h3>
+          <h3 id="onboarding-tour-title" className="text-xl font-black text-center mb-3">{current.title}</h3>
           <p className="text-sm text-muted-foreground text-center leading-relaxed mb-8">
             {current.description}
           </p>
@@ -177,14 +177,14 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ primaryColor, on
             {!isFirst && (
               <button
                 onClick={goBack}
-                className="flex-1 py-3 rounded-xl font-bold text-sm border border-border text-muted-foreground hover:bg-muted transition-colors"
+                className="flex-1 min-h-11 py-3 rounded-xl font-bold text-sm border border-border text-muted-foreground hover:bg-muted transition-colors"
               >
                 Voltar
               </button>
             )}
             <button
               onClick={goNext}
-              className="flex-1 py-3 rounded-xl font-bold text-sm text-white transition-all hover:opacity-90 active:scale-[0.98]"
+              className="flex-1 min-h-11 py-3 rounded-xl font-bold text-sm text-white active-touch transition-all hover:opacity-90"
               style={{ background: palette.hex }}
             >
               {isLast ? 'Começar!' : 'Próximo'}
