@@ -15,7 +15,7 @@ const FooterSection: React.FC = () => {
           <div className="flex items-center gap-6 text-sm text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <Shield className="w-4 h-4 text-primary" />
-              Conforme CFP 06/2019
+              Em conformidade com o CFP
             </span>
             <span className="flex items-center gap-1.5">
               <Lock className="w-4 h-4 text-primary" />
