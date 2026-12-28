@@ -40,7 +40,6 @@ const HeroSection: React.FC = () => {
               alt="Tela de gestão de pacientes do Meu Consultório"
               className="block h-auto w-full rounded-lg"
               loading="eager"
-              fetchPriority="high"
             />
           </div>
           <p className="mt-3 text-center text-xs text-slate-400">Uma visão do ambiente de trabalho do Meu Consultório</p>
