@@ -105,7 +105,8 @@ BEGIN
     IF NEW.user_id IS DISTINCT FROM OLD.user_id
        OR NEW.subscription_status IS DISTINCT FROM OLD.subscription_status
        OR NEW.subscription_plan IS DISTINCT FROM OLD.subscription_plan
-       OR NEW.must_change_password IS DISTINCT FROM OLD.must_change_password THEN
+       OR (NEW.must_change_password IS DISTINCT FROM OLD.must_change_password
+         AND NOT (OLD.must_change_password = TRUE AND NEW.must_change_password = FALSE)) THEN
       RAISE EXCEPTION 'Campos de segurança do perfil só podem ser alterados pelo servidor.'
         USING ERRCODE = '42501';
     END IF;
