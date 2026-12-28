@@ -69,7 +69,7 @@ export const ProfileOnboarding: React.FC<ProfileOnboardingProps> = ({
         passwordSchema.parse(password);
       } catch (e) {
         if (e instanceof z.ZodError) {
-          newErrors.password = e.errors[0].message;
+          newErrors.password = e.issues[0].message;
         }
       }
 
