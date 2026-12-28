@@ -102,7 +102,7 @@ const TypeSpecificFields: React.FC<{ reportData: ReportData; setReportData: Reac
             <DateField label="Período – Fim" value={reportData.periodEnd || ''} onChange={update('periodEnd')} />
           </div>
           <p className="text-[10px] text-muted-foreground italic px-1">
-            Conforme CFP 06/2019, Art. 9º: a declaração não pode conter sintomas, situações ou estados psicológicos. Apenas dados objetivos de comparecimento, acompanhamento, dias e horários.
+            A declaração não deve conter sintomas, situações ou estados psicológicos. Registre apenas dados objetivos de comparecimento, acompanhamento, dias e horários.
           </p>
         </>
       );
