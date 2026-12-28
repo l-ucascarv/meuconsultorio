@@ -12,7 +12,7 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || SUPABASE_PUBLISHABLE_KEY.inclu
   throw new Error(
     [
       'Supabase não configurado. Defina VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no seu .env.',
-      'Exemplo:',
+      'Exemplo (chave pública, não use service_role):',
       'VITE_SUPABASE_URL="https://<project-ref>.supabase.co"',
       'VITE_SUPABASE_PUBLISHABLE_KEY="<anon-key>"',
     ].join('\n')
