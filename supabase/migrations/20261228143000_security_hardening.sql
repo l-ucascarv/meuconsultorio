@@ -122,3 +122,6 @@ FOR EACH ROW
 EXECUTE FUNCTION public.protect_profile_security_fields();
 
 REVOKE ALL ON FUNCTION public.protect_profile_security_fields() FROM PUBLIC, anon, authenticated;
+
+-- The existing no-op auth trigger does not need a mutable search path.
+ALTER FUNCTION public.handle_new_user() SET search_path = '';
