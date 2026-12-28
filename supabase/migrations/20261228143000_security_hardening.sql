@@ -125,3 +125,50 @@ REVOKE ALL ON FUNCTION public.protect_profile_security_fields() FROM PUBLIC, ano
 
 -- The existing no-op auth trigger does not need a mutable search path.
 ALTER FUNCTION public.handle_new_user() SET search_path = '';
+
+-- Prevent privilege escalation through self-created profiles.
+-- Regular users may create their own profile, but cannot grant themselves
+-- an active/trial subscription, choose a paid plan, or disable forced password change.
+CREATE OR REPLACE FUNCTION public.protect_profile_security_fields()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+  trusted_server boolean;
+  is_admin boolean;
+BEGIN
+  trusted_server :=
+    COALESCE(current_setting('request.jwt.claim.role', true), '') = 'service_role';
+  is_admin := COALESCE(public.has_role((SELECT auth.uid()), 'admin'::public.app_role), false);
+
+  IF trusted_server OR is_admin THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    NEW.subscription_status := 'pending'::public.subscription_status;
+    NEW.subscription_plan := NULL;
+    NEW.must_change_password := TRUE;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.user_id IS DISTINCT FROM OLD.user_id
+     OR NEW.subscription_status IS DISTINCT FROM OLD.subscription_status
+     OR NEW.subscription_plan IS DISTINCT FROM OLD.subscription_plan
+     OR NEW.must_change_password IS DISTINCT FROM OLD.must_change_password THEN
+    RAISE EXCEPTION 'Campos de segurança do perfil só podem ser alterados pelo servidor.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS protect_profile_security_fields ON public.profiles;
+CREATE TRIGGER protect_profile_security_fields
+BEFORE INSERT OR UPDATE ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION public.protect_profile_security_fields();
+
+REVOKE ALL ON FUNCTION public.protect_profile_security_fields() FROM PUBLIC, anon, authenticated;
