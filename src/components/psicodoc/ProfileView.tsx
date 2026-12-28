@@ -1,6 +1,6 @@
 import { MfaSettings } from './MfaSettings';
 import { friendlyError } from '@/lib/friendlyError';
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { PsychologistInfo, PrimaryColor, SubscriptionPlan } from '../../types/psicodoc';
 import { COLOR_PALETTES } from '../../constants/psicodoc';
 import { Icons } from './Icons';
@@ -25,6 +25,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [draft, setDraft] = useState<PsychologistInfo>(psychoInfo);
   const [slug, setSlug] = useState(psychoInfo.slug || '');
   const [isSlugAvailable, setIsSlugAvailable] = useState<boolean | null>(null);
+  const slugCheckSequence = useRef(0);
 
   const palette = useMemo(
     () => COLOR_PALETTES[draft.primaryColor] || COLOR_PALETTES.indigo,
@@ -60,6 +61,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   // Check slug availability
   const checkSlugAvailability = async (newSlug: string) => {
+    const sequence = ++slugCheckSequence.current;
     if (!newSlug || newSlug.length < 3) {
       setIsSlugAvailable(null);
       return;
@@ -68,6 +70,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     const { data, error } = await supabase
       .rpc('get_profile_by_slug', { p_slug: newSlug });
 
+    if (sequence !== slugCheckSequence.current) return;
     if (error) {
       setIsSlugAvailable(null);
       return;
@@ -101,6 +104,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   const handleCancelEdit = () => {
+    slugCheckSequence.current += 1;
     setDraft(psychoInfo);
     setSlug((psychoInfo.slug || profile?.slug || '').trim());
     setIsSlugAvailable(null);
@@ -108,7 +112,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   const handleSaveProfile = async () => {
-    if (!user) return;
+    if (!user || isSaving) return;
+    if (slug.trim().length >= 3 && isSlugAvailable === null) {
+      toast({ title: 'Verificando URL', description: 'Aguarde a confirmação de disponibilidade antes de salvar.' });
+      return;
+    }
 
     const name = draft.name.trim();
     const crp = draft.crp.trim();

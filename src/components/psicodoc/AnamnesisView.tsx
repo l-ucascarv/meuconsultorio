@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnamnesisData, Patient, PrimaryColor } from '../../types/psicodoc';
 import { COLOR_PALETTES } from '../../constants/psicodoc';
 import { Icons } from './Icons';
@@ -73,6 +73,11 @@ export const AnamnesisView: React.FC<AnamnesisViewProps> = ({ patients, primaryC
   const [selectedPatient, setSelectedPatient] = useState(selectedPatientId || '');
   const [patientSearch, setPatientSearch] = useState('');
   const [data, setData] = useState<Omit<AnamnesisData, 'patientId' | 'patientName'>>(INITIAL_ANAMNESIS);
+  useEffect(() => {
+    setSelectedPatient(selectedPatientId || '');
+    setData(INITIAL_ANAMNESIS);
+    setPatientSearch('');
+  }, [selectedPatientId]);
 
   const update = (field: keyof typeof data) => (value: string) => setData(prev => ({ ...prev, [field]: value }));
 
@@ -124,7 +129,7 @@ export const AnamnesisView: React.FC<AnamnesisViewProps> = ({ patients, primaryC
   return (
     <div className="max-w-4xl mx-auto space-y-4 py-4 page-enter overflow-x-hidden">
       <header className="flex items-center gap-4 px-2">
-        <button onClick={onBack} className="p-2 rounded-xl bg-muted active-touch">
+        <button onClick={onBack} aria-label="Voltar" className="icon-button bg-muted active-touch">
           <Icons.ArrowLeft />
         </button>
         <div>
@@ -165,7 +170,8 @@ export const AnamnesisView: React.FC<AnamnesisViewProps> = ({ patients, primaryC
                       key={p.id}
                       type="button"
                       onClick={() => setSelectedPatient(p.id)}
-                      className={`w-full text-left px-3 py-2.5 rounded-xl text-sm hover:bg-muted transition-colors ${
+                      aria-pressed={p.id === selectedPatient}
+                      className={`w-full min-h-11 text-left px-3 py-2.5 rounded-xl text-sm hover:bg-muted active-touch transition-colors ${
                         p.id === selectedPatient ? 'font-bold' : ''
                       }`}
                       style={p.id === selectedPatient ? { color: palette.hex } : {}}

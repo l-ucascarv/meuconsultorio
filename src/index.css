@@ -402,3 +402,78 @@ a:focus-visible,
     margin: 3cm 2cm 2cm 3cm;
   }
 }
+
+
+/* Refinamentos transversais de usabilidade e responsividade */
+@layer base {
+  :where(input, textarea, select) {
+    max-width: 100%;
+    scroll-margin-block: 1rem;
+  }
+
+  :where(button, [role="button"], a) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(button:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+
+  :where(textarea) {
+    min-height: 6rem;
+    line-height: 1.5;
+  }
+}
+
+@layer components {
+  .stagger-list > * {
+    will-change: opacity, transform;
+  }
+
+  .card-elevated {
+    transition: box-shadow var(--motion-base) var(--ease-standard),
+      border-color var(--motion-base) var(--ease-standard);
+  }
+
+  .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .input-field:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 767px) {
+  #root {
+    min-height: 100dvh;
+  }
+
+  .card-elevated {
+    border-radius: 1rem;
+  }
+
+  .bottom-nav-item {
+    min-height: 52px;
+    padding-inline: 0.25rem;
+  }
+
+  :where(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stagger-list > *,
+  .page-enter,
+  .animate-slide-up,
+  .animate-fade-in {
+    animation: none !important;
+  }
+
+  .active-touch:active {
+    transform: none !important;
+  }
+}

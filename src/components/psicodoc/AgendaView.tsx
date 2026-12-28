@@ -178,9 +178,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
   ];
 
-  const isToday = (dateStr: string) => {
-    return dateStr === new Date().toISOString().split('T')[0];
+  const localDateString = (date: Date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   };
+
+  const isToday = (dateStr: string) => dateStr === localDateString(new Date());
 
   const selectedPatient = selectedAppointment?.patientId
     ? patients.find(p => p.id === selectedAppointment.patientId) || null
@@ -194,7 +199,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end md:gap-2">
           <button
             onClick={() => {
-              setNewAppointment(prev => ({ ...prev, date: new Date().toISOString().split('T')[0] }));
+              setNewAppointment(prev => ({ ...prev, date: localDateString(new Date()) }));
               setIsModalOpen(true);
             }}
             className="flex-1 md:flex-none p-2.5 md:p-3 text-white rounded-xl shadow-lg active:scale-95 transition-transform flex items-center justify-center gap-2"
@@ -211,7 +216,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 setCurrentDate(d);
                 setSelectedDay(null);
               }}
-              className="p-2 md:p-2.5 bg-card rounded-xl shadow-sm active:scale-95 transition-transform"
+              aria-label="Mês anterior" className="icon-button bg-card shadow-sm active-touch"
             >
               <Icons.ChevronLeft />
             </button>
@@ -222,7 +227,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 setCurrentDate(d);
                 setSelectedDay(null);
               }}
-              className="p-2 md:p-2.5 bg-card rounded-xl shadow-sm active:scale-95 transition-transform"
+              aria-label="Próximo mês" className="icon-button bg-card shadow-sm active-touch"
             >
               <Icons.ChevronRight />
             </button>
