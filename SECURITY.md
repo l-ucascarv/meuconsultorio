@@ -25,3 +25,9 @@
 ## Uploads and transport
 - Patient documents must use a private Storage bucket with per-user object policies, strict MIME allowlists, and size limits.
 - Enforce HTTPS at the hosting/CDN layer. Apply security headers at the actual production host; repository header files are honored only by hosts that support that format.
+
+## Audit log and authentication controls
+- `public.security_events` is RLS-protected and append-only for authenticated clients. Users can insert and read only their own allowed event types; admins can read all; clients cannot update or delete records.
+- Login attempts are authenticated and rate-limited by Supabase Auth. The former client-callable per-email lockout RPC was removed because it could be abused to lock out another user's account.
+- In Supabase Dashboard, enable leaked-password protection and CAPTCHA under Authentication > Security / CAPTCHA. Review Authentication > Rate Limits for sign-in, token refresh, email, and OTP thresholds. These Auth project settings are not exposed by the connected database/GitHub tools and must be confirmed in the dashboard.
+- The public `get_profile_by_slug` SECURITY DEFINER RPC is an intentional exception required by public booking and profile-slug availability checks. It has a fixed empty search_path, validates the slug, and returns only public profile fields. Do not broaden its return columns.
