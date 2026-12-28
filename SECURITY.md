@@ -31,3 +31,8 @@
 - Login attempts are authenticated and rate-limited by Supabase Auth. The former client-callable per-email lockout RPC was removed because it could be abused to lock out another user's account.
 - In Supabase Dashboard, enable leaked-password protection and CAPTCHA under Authentication > Security / CAPTCHA. Review Authentication > Rate Limits for sign-in, token refresh, email, and OTP thresholds. These Auth project settings are not exposed by the connected database/GitHub tools and must be confirmed in the dashboard.
 - The public `get_profile_by_slug` SECURITY DEFINER RPC is an intentional exception required by public booking and profile-slug availability checks. It has a fixed empty search_path, validates the slug, and returns only public profile fields. Do not broaden its return columns.
+
+## Patient document storage
+- The `patient-documents` bucket is private, limited to 10 MiB per object, and allows only PDF, JPEG, PNG, DOC, DOCX, and plain text MIME types.
+- Object paths must begin with the authenticated owner's UUID: `<user-uuid>/<patient-id>/<file-name>`. Storage RLS grants read, upload, update, and delete only within that owner's folder.
+- Do not make this bucket public or add anonymous Storage policies. MIME metadata is not a substitute for malware scanning or file-signature validation at the application layer.
