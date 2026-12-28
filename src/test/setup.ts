@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { Blob, File } from "node:buffer";
 import { ReadableStream, TransformStream, WritableStream } from "node:stream/web";
 import "@testing-library/jest-dom";
