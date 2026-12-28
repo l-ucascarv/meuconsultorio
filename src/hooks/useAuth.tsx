@@ -1,7 +1,7 @@
 import { useState, useEffect, createContext, useContext, ReactNode, useRef } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { friendlyError, LOCKED_MESSAGE } from '@/lib/friendlyError';
+import { friendlyError } from '@/lib/friendlyError';
 
 export const logSecurityEvent = async (userId: string, eventType: string, details?: Record<string, unknown>) => {
   try {
@@ -244,20 +244,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signIn = async (email: string, password: string) => {
     try {
-      const { data: locked } = await supabase.rpc('login_is_locked', { p_email: email });
-      if (locked) throw new Error(LOCKED_MESSAGE);
-
+      // Supabase Auth enforces server-side rate limits; do not use client-controlled
+      // per-email lockout RPCs, which can be abused to deny access to another account.
+      const normalizedEmail = email.trim().toLowerCase();
+      if (normalizedEmail.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        throw new Error('Informe um e-mail válido.');
+      }
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: normalizedEmail,
         password,
       });
 
-      if (error) {
-        if (/invalid login credentials/i.test(error.message)) {
-          await supabase.rpc('register_failed_login', { p_email: email });
-        }
-        throw new Error(friendlyError(error));
-      }
+      if (error) throw new Error(friendlyError(error));
       if (data.user) void logSecurityEvent(data.user.id, 'login');
       return { error: null };
     } catch (error) {

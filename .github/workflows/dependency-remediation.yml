@@ -1,0 +1,51 @@
+name: Non-breaking dependency remediation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: ["security/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  update-lockfile:
+    if: ${{ !startsWith(github.event.head_commit.message || github.event.pull_request.head.sha, 'chore(deps):') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install declared versions and apply compatible fixes
+        run: |
+          npm install --legacy-peer-deps --ignore-scripts --no-audit --no-fund
+          npm audit fix --legacy-peer-deps --ignore-scripts --no-fund || true
+      - name: Commit updated dependency lockfile
+        run: |
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "No lockfile updates were produced."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package.json package-lock.json
+            git commit -m "chore(deps): refresh lockfile with patched versions"
+            git push origin HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}
+          fi
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: TypeScript
+        run: npx tsc --noEmit -p tsconfig.app.json
+      - name: Build
+        run: npm run build
+      - name: Tests
+        run: npm test
+      - name: Lint
+        run: npm run lint

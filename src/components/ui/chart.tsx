@@ -19,6 +19,14 @@ type ChartContextProps = {
 
 const ChartContext = React.createContext<ChartContextProps | null>(null);
 
+const SAFE_CSS_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_-]*$/;
+const SAFE_CSS_COLOR =
+  /^(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\([\d\s.,%+-]+\)|var\(--[a-zA-Z0-9_-]+\))$/;
+
+function isSafeChartColor(value: string | undefined): value is string {
+  return Boolean(value && SAFE_CSS_COLOR.test(value.trim()));
+}
+
 function useChart() {
   const context = React.useContext(ChartContext);
 
@@ -37,7 +45,7 @@ const ChartContainer = React.forwardRef<
   }
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId();
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const chartId = `chart-${String(id || uniqueId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -59,7 +67,7 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([_, config]) => config.theme || config.color);
+  const colorConfig = Object.entries(config).filter(([key, item]) => SAFE_CSS_IDENTIFIER.test(key) && (item.theme || isSafeChartColor(item.color)));
 
   if (!colorConfig.length) {
     return null;
@@ -71,11 +79,11 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
         __html: Object.entries(THEMES)
           .map(
             ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart="${id}"] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
+    return isSafeChartColor(color) ? `  --color-${key}: ${color.trim()};` : null;
   })
   .join("\n")}
 }
