@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ReportData, PrimaryColor } from '../../types/psicodoc';
 import { COLOR_PALETTES, DOC_DEFINITIONS } from '../../constants/psicodoc';
 import { Icons } from './Icons';
+import { ConfirmDialog } from './AppDialog';
 
 interface HistoryViewProps {
   reports: ReportData[];
@@ -28,7 +29,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </p>
       </header>
 
-      <div className="space-y-3 px-1">
+      <div className="stagger-list space-y-3 px-1">
         {reports.length > 0 ? (
           reports.map(report => (
             <div
@@ -37,6 +38,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             >
               <div className="flex items-start gap-4">
                 <button
+                  type="button"
+                  aria-label={`Abrir ${DOC_DEFINITIONS[report.type].label} de ${report.patientName}`}
                   onClick={() => onSelectReport(report)}
                   className="flex items-start gap-4 flex-1 min-w-0 text-left"
                 >
@@ -62,8 +65,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 </button>
                 {onDeleteReport && (
                   <button
+                    type="button"
+                    aria-label={`Excluir ${DOC_DEFINITIONS[report.type].label} de ${report.patientName}`}
                     onClick={() => setDeleteConfirm(report.id)}
-                    className="p-2 rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                    className="icon-button text-muted-foreground hover:bg-destructive/10 hover:text-destructive shrink-0"
                   >
                     <Icons.Trash />
                   </button>
@@ -91,39 +96,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         )}
       </div>
 
-      {/* Delete Confirmation */}
-      {deleteConfirm && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setDeleteConfirm(null)}>
-          <div className="bg-card rounded-3xl w-full max-w-sm p-6" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-destructive/10 mx-auto mb-4">
-              <div className="text-destructive">
-                <Icons.AlertCircle />
-              </div>
-            </div>
-            <h3 className="text-xl font-black text-center mb-2">Excluir documento?</h3>
-            <p className="text-sm text-muted-foreground text-center mb-6">
-              Esta ação não pode ser desfeita.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setDeleteConfirm(null)}
-                className="flex-1 py-3 rounded-xl font-bold bg-muted active-touch"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => {
-                  onDeleteReport?.(deleteConfirm);
-                  setDeleteConfirm(null);
-                }}
-                className="flex-1 py-3 rounded-xl font-bold text-white bg-destructive active-touch"
-              >
-                Excluir
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(deleteConfirm)}
+        onOpenChange={(open) => { if (!open) setDeleteConfirm(null); }}
+        title="Excluir documento?"
+        description="Esta ação não pode ser desfeita."
+        onConfirm={() => { if (deleteConfirm) onDeleteReport?.(deleteConfirm); }}
+      />
     </div>
   );
 };

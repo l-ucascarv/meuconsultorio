@@ -1,8 +1,10 @@
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Patient, PrimaryColor } from '../../types/psicodoc';
 import { COLOR_PALETTES } from '../../constants/psicodoc';
 import { Icons } from './Icons';
 import { usePatients } from '@/hooks/usePatients';
+import { AppDialog } from './AppDialog';
 
 interface PatientsViewProps {
   patients: Patient[];
@@ -18,7 +20,16 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
   onSelectPatient,
 }) => {
   const palette = COLOR_PALETTES[primaryColor];
-  const [search, setSearch] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get('q') || '';
+  const updateSearch = (value: string) => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (value.trim()) next.set('q', value);
+      else next.delete('q');
+      return next;
+    }, { replace: true });
+  };
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newPatient, setNewPatient] = useState({ name: '', responsibleName: '', responsiblePhone: '', birthDate: '' });
   const { addPatient, isLoading } = usePatients(patients, setPatients);
@@ -61,16 +72,19 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
             </div>
             <input
               type="text"
+              aria-label="Buscar paciente"
               placeholder="Buscar paciente..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => updateSearch(e.target.value)}
               className="input-field"
               style={{ paddingLeft: '3rem' }}
             />
           </div>
           <button 
+            type="button"
+            aria-label="Adicionar paciente"
             onClick={() => setIsModalOpen(true)}
-            className="p-2.5 md:p-3 text-white rounded-xl shadow-lg active-touch shrink-0"
+            className="icon-button text-white shadow-lg active-touch shrink-0"
             style={{ background: palette.hex }}
           >
             <Icons.PlusCircle />
@@ -79,11 +93,12 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
       </header>
 
       {/* Patients Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-6 px-1">
+      <div className="stagger-list grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-6 px-1">
         {filteredPatients.length > 0 ? (
           filteredPatients.map(patient => (
             <button
               key={patient.id}
+              type="button"
               onClick={() => onSelectPatient(patient)}
               className="card-elevated p-5 text-left active-touch hover:shadow-elevation-lg transition-shadow"
             >
@@ -119,89 +134,90 @@ export const PatientsView: React.FC<PatientsViewProps> = ({
         )}
       </div>
 
-      {/* Add Patient Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[70] flex items-end md:items-center justify-center p-3 md:p-4" onClick={() => setIsModalOpen(false)}>
-          <div className="bg-card rounded-t-3xl md:rounded-3xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6 animate-slide-up" onClick={e => e.stopPropagation()}>
-            <div className="w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mb-4 md:hidden" />
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg md:text-xl font-black">Novo Paciente</h3>
-              <button 
-                onClick={() => setIsModalOpen(false)}
-                className="p-2 rounded-full hover:bg-muted"
-              >
-                <Icons.X />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
-                  Nome do Paciente *
-                </label>
-                <input
-                  type="text"
-                  value={newPatient.name}
-                  onChange={(e) => setNewPatient(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="Nome completo"
-                  className="input-field"
-                  maxLength={200}
-                  autoFocus
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
-                  Data de Nascimento
-                </label>
-                <input
-                  type="date"
-                  value={newPatient.birthDate}
-                  onChange={(e) => setNewPatient(prev => ({ ...prev, birthDate: e.target.value }))}
-                  className="input-field"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
-                  Responsável (se menor)
-                </label>
-                <input
-                  type="text"
-                  value={newPatient.responsibleName}
-                  onChange={(e) => setNewPatient(prev => ({ ...prev, responsibleName: e.target.value }))}
-                  placeholder="Nome do responsável"
-                  className="input-field"
-                  maxLength={200}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
-                  Telefone
-                </label>
-                <input
-                  type="tel"
-                  value={newPatient.responsiblePhone}
-                  onChange={(e) => setNewPatient(prev => ({ ...prev, responsiblePhone: e.target.value }))}
-                  placeholder="(00) 00000-0000"
-                  className="input-field"
-                  maxLength={20}
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={handleAddPatient}
-              disabled={!newPatient.name.trim() || isLoading}
-              className="btn-primary w-full mt-6 text-base md:text-lg disabled:opacity-50"
-              style={{ background: palette.hex }}
-            >
-              {isLoading ? 'Salvando...' : 'Adicionar Paciente'}
-            </button>
+      <AppDialog
+        open={isModalOpen}
+        onOpenChange={setIsModalOpen}
+        title="Novo Paciente"
+        description="Cadastre os dados essenciais para organizar o prontuário."
+        className="md:max-w-md"
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleAddPatient();
+          }}
+        >
+          <div className="space-y-2">
+            <label htmlFor="patient-name" className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
+              Nome do Paciente *
+            </label>
+            <input
+              id="patient-name"
+              type="text"
+              value={newPatient.name}
+              onChange={(e) => setNewPatient(prev => ({ ...prev, name: e.target.value }))}
+              placeholder="Nome completo"
+              className="input-field"
+              maxLength={200}
+              autoFocus
+            />
           </div>
-        </div>
-      )}
+
+          <div className="space-y-2">
+            <label htmlFor="patient-birth-date" className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
+              Data de Nascimento
+            </label>
+            <input
+              id="patient-birth-date"
+              type="date"
+              value={newPatient.birthDate}
+              onChange={(e) => setNewPatient(prev => ({ ...prev, birthDate: e.target.value }))}
+              className="input-field"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="patient-responsible" className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
+              Responsável (se menor)
+            </label>
+            <input
+              id="patient-responsible"
+              type="text"
+              value={newPatient.responsibleName}
+              onChange={(e) => setNewPatient(prev => ({ ...prev, responsibleName: e.target.value }))}
+              placeholder="Nome do responsável"
+              className="input-field"
+              maxLength={200}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="patient-phone" className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">
+              Telefone
+            </label>
+            <input
+              id="patient-phone"
+              type="tel"
+              value={newPatient.responsiblePhone}
+              onChange={(e) => setNewPatient(prev => ({ ...prev, responsiblePhone: e.target.value }))}
+              placeholder="(00) 00000-0000"
+              className="input-field"
+              maxLength={20}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={!newPatient.name.trim() || isLoading}
+            aria-busy={isLoading}
+            className="btn-primary w-full mt-2 text-base md:text-lg disabled:opacity-50"
+            style={{ background: palette.hex }}
+          >
+            {isLoading ? 'Salvando...' : 'Adicionar Paciente'}
+          </button>
+        </form>
+      </AppDialog>
     </div>
   );
 };

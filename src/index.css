@@ -39,6 +39,15 @@
 
     --radius: 0.75rem;
 
+    /* Motion: feedback imediato, transições curtas e sem bloquear a navegação */
+    --motion-micro: 120ms;
+    --motion-base: 180ms;
+    --motion-page: 220ms;
+    --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+
+    --scrim: 222 47% 11%;
+
     /* Custom PsicoDoc Colors */
     --psicodoc-indigo: 239 84% 67%;
     --psicodoc-emerald: 160 84% 39%;
@@ -94,6 +103,7 @@
     --sidebar-accent-foreground: 240 5% 96%;
     --sidebar-border: 240 4% 16%;
     --sidebar-ring: 217 91% 60%;
+    --scrim: 0 0% 0%;
   }
 }
 
@@ -102,11 +112,21 @@
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     @apply bg-background text-foreground;
     font-family: 'Inter', system-ui, sans-serif;
     overflow-x: hidden;
   }
+
+  button,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
 
   #root {
     min-height: 100vh;
@@ -117,17 +137,19 @@
 
 @layer components {
   .active-touch {
-    @apply active:scale-95 transition-transform duration-150;
+    @apply active:scale-[0.98] transition-transform;
+    transition-duration: var(--motion-micro);
+    transition-timing-function: var(--ease-standard);
   }
 
   .page-enter {
-    animation: pageEnter 0.3s ease-out;
+    animation: pageEnter var(--motion-page) var(--ease-enter) both;
   }
 
   @keyframes pageEnter {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(4px);
     }
     to {
       opacity: 1;
@@ -136,7 +158,10 @@
   }
 
   .sidebar-item {
-    @apply flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 font-bold;
+    @apply flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-bold;
+    min-height: 44px;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--ease-standard);
   }
 
   .sidebar-item-active {
@@ -148,7 +173,11 @@
   }
 
   .bottom-nav-item {
-    @apply flex flex-col items-center gap-1 transition-colors duration-200;
+    @apply flex flex-col items-center justify-center gap-1 transition-colors;
+    min-height: 48px;
+    min-width: 44px;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--ease-standard);
   }
 
   .bottom-nav-item-active {
@@ -160,9 +189,12 @@
   }
 
   .input-field {
-    @apply w-full bg-muted rounded-xl font-semibold outline-none transition-all duration-200 focus:ring-2 focus:ring-primary/30;
+    @apply w-full bg-muted rounded-xl font-semibold outline-none transition-[background-color,border-color,box-shadow] focus:ring-2 focus:ring-primary/30;
+    min-height: 44px;
     padding: 0.875rem 1rem;
     font-size: 0.95rem;
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--ease-standard);
   }
 
   .card-elevated {
@@ -170,10 +202,42 @@
   }
 
   .btn-primary {
-    @apply text-white rounded-xl font-black shadow-xl active-touch transition-all;
+    @apply text-white rounded-xl font-black shadow-xl active-touch;
+    min-height: 44px;
     padding: 0.875rem 1rem;
     font-size: 1rem;
     line-height: 1.2;
+    transition-property: background-color, box-shadow, transform;
+    transition-duration: var(--motion-micro);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  .btn-secondary {
+    @apply rounded-xl border border-border bg-background font-bold text-foreground transition-colors hover:bg-muted;
+    min-height: 44px;
+    padding: 0.75rem 1rem;
+    transition-duration: var(--motion-base);
+  }
+
+  .icon-button {
+    @apply inline-flex items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground;
+    min-width: 44px;
+    min-height: 44px;
+    transition-duration: var(--motion-base);
+  }
+
+  .stagger-list > * {
+    animation: listItemEnter var(--motion-base) var(--ease-enter) both;
+  }
+
+  .stagger-list > *:nth-child(2) { animation-delay: 30ms; }
+  .stagger-list > *:nth-child(3) { animation-delay: 60ms; }
+  .stagger-list > *:nth-child(4) { animation-delay: 90ms; }
+  .stagger-list > *:nth-child(n + 5) { animation-delay: 120ms; }
+
+  @keyframes listItemEnter {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 }
 
@@ -197,13 +261,13 @@
   }
 
   .animate-slide-up {
-    animation: slideUp 0.3s ease-out;
+    animation: slideUp var(--motion-page) var(--ease-enter) both;
   }
 
   @keyframes slideUp {
     from {
       opacity: 0;
-      transform: translateY(20px);
+      transform: translateY(12px);
     }
     to {
       opacity: 1;
@@ -212,7 +276,7 @@
   }
 
   .animate-fade-in {
-    animation: fadeIn 0.2s ease-out;
+    animation: fadeIn var(--motion-base) var(--ease-enter) both;
   }
 
   @keyframes fadeIn {
@@ -222,6 +286,29 @@
     to {
       opacity: 1;
     }
+  }
+}
+
+/* Foco visível e movimento reduzido são globais, inclusive para controles customizados. */
+button:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

@@ -60,6 +60,7 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+        scrim: "hsl(var(--scrim))",
         psicodoc: {
           indigo: "hsl(var(--psicodoc-indigo))",
           emerald: "hsl(var(--psicodoc-emerald))",
@@ -67,6 +68,15 @@ export default {
           amber: "hsl(var(--psicodoc-amber))",
           slate: "hsl(var(--psicodoc-slate))",
         },
+      },
+      transitionDuration: {
+        micro: "var(--motion-micro)",
+        base: "var(--motion-base)",
+        page: "var(--motion-page)",
+      },
+      transitionTimingFunction: {
+        standard: "var(--ease-standard)",
+        enter: "var(--ease-enter)",
       },
       borderRadius: {
         lg: "var(--radius)",
