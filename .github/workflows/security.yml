@@ -23,7 +23,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm install --legacy-peer-deps --ignore-scripts --no-audit --no-fund
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=moderate
 
   secret-scan:
     name: Scan repository for leaked secrets
