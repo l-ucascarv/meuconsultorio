@@ -21,7 +21,7 @@ const ChartContext = React.createContext<ChartContextProps | null>(null);
 
 const SAFE_CSS_IDENTIFIER = /^[a-zA-Z_][a-zA-Z0-9_-]*$/;
 const SAFE_CSS_COLOR =
-  /^(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\\([\\d\\s.,%+-]+\\)|var\\(--[a-zA-Z0-9_-]+\\))$/;
+  /^(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\([\d\s.,%+-]+\)|var\(--[a-zA-Z0-9_-]+\))$/;
 
 function isSafeChartColor(value: string | undefined): value is string {
   return Boolean(value && SAFE_CSS_COLOR.test(value.trim()));
