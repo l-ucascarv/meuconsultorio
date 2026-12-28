@@ -25,6 +25,13 @@ const monthNames = [
   'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
 
+function localDateString(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function formatCurrency(value: number) {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
@@ -79,6 +86,7 @@ const PublicBooking: React.FC = () => {
 
   useEffect(() => {
     if (!selectedDate) return;
+    let active = true;
     const loadSlots = async () => {
       setLoadingSlots(true);
       setSelectedTime(null);
@@ -87,14 +95,15 @@ const PublicBooking: React.FC = () => {
           `${SUPABASE_URL}/functions/v1/public-booking?slug=${encodeURIComponent(slug!)}&date=${selectedDate}`
         );
         const data = await res.json();
-        setSlots(data.slots || []);
+        if (active) setSlots(data.slots || []);
       } catch {
-        setSlots([]);
+        if (active) setSlots([]);
       } finally {
-        setLoadingSlots(false);
+        if (active) setLoadingSlots(false);
       }
     };
     loadSlots();
+    return () => { active = false; };
   }, [selectedDate, slug]);
 
   const calendarDays = useMemo(() => {
@@ -102,10 +111,10 @@ const PublicBooking: React.FC = () => {
     const month = currentMonth.getMonth();
     const firstDay = new Date(year, month, 1).getDay();
     const totalDays = new Date(year, month + 1, 0).getDate();
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateString(new Date());
     const maxDate = new Date();
     maxDate.setDate(maxDate.getDate() + (info?.maxAdvanceDays || 60));
-    const maxStr = maxDate.toISOString().split('T')[0];
+    const maxStr = localDateString(maxDate);
 
     const days: (null | { day: number; date: string; disabled: boolean })[] = [];
     for (let i = 0; i < firstDay; i++) days.push(null);
@@ -451,7 +460,7 @@ const PublicBooking: React.FC = () => {
             <button
               onClick={handleSubmit}
               disabled={submitting || !form.name.trim() || !form.age.trim() || !form.phone.trim()}
-              className="w-full mt-5 py-3.5 sm:py-4 bg-indigo-600 text-white rounded-xl font-black text-base sm:text-lg shadow-xl hover:bg-indigo-700 disabled:opacity-50 transition-all active:scale-[0.98]"
+              aria-label="Confirmar agendamento" className="w-full min-h-12 mt-5 py-3.5 sm:py-4 bg-indigo-600 text-white rounded-xl font-black text-base sm:text-lg shadow-xl hover:bg-indigo-700 disabled:opacity-50 active-touch transition-all"
             >
               {submitting ? 'Agendando...' : 'Confirmar Agendamento'}
             </button>
