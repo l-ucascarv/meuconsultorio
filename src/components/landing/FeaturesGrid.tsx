@@ -1,54 +1,47 @@
 import React from 'react';
-import { Users, Sparkles, CalendarDays, DollarSign } from 'lucide-react';
+import { CalendarDays, FileText, Users, Wallet } from 'lucide-react';
 
 const features = [
   {
     icon: Users,
-    title: 'Gestão de Pacientes',
-    description: 'Prontuários organizados com histórico completo e pastas para documentos anexos.',
+    title: 'Gestão de pacientes',
+    description: 'Cadastros, prontuários e histórico organizados para facilitar o acompanhamento clínico.',
   },
   {
-    icon: Sparkles,
-    title: 'Relatórios com IA',
-    description: 'Geração automática de relatórios, laudos e declarações 100% conforme a Resolução CFP 06/2019.',
+    icon: FileText,
+    title: 'Documentos psicológicos',
+    description: 'Fluxo de elaboração de relatórios, laudos, pareceres, atestados e declarações.',
   },
   {
     icon: CalendarDays,
-    title: 'Agenda Inteligente',
-    description: 'Controle de horários, agendamento online e lembretes para evitar faltas.',
+    title: 'Agenda e agendamento',
+    description: 'Organize horários e disponibilize agendamento online para seus pacientes.',
   },
   {
-    icon: DollarSign,
-    title: 'Financeiro Simplificado',
-    description: 'Fluxo de caixa, controle de receitas e despesas e visão clara da saúde financeira.',
+    icon: Wallet,
+    title: 'Financeiro',
+    description: 'Registre receitas e despesas e acompanhe os resultados do consultório.',
   },
 ];
 
-const FeaturesGrid: React.FC = () => {
-  return (
-    <section className="container mx-auto px-4 py-20">
-      <h2 className="text-3xl md:text-4xl font-black text-center text-foreground mb-4">
-        Tudo que você precisa em um só lugar
-      </h2>
-      <p className="text-center text-muted-foreground mb-12 max-w-2xl mx-auto">
-        Uma plataforma completa para psicólogos que querem focar no que importa: seus pacientes.
-      </p>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {features.map((feat) => (
-          <div
-            key={feat.title}
-            className="bg-card border border-border rounded-3xl p-8 hover:shadow-xl transition-all group"
-          >
-            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mb-6 group-hover:bg-primary/20 transition-colors">
-              <feat.icon className="w-7 h-7 text-primary" />
-            </div>
-            <h3 className="text-xl font-bold text-foreground mb-3">{feat.title}</h3>
-            <p className="text-muted-foreground">{feat.description}</p>
+const FeaturesGrid: React.FC = () => (
+  <section className="mx-auto max-w-7xl px-5 py-16 lg:px-8 md:py-20">
+    <div className="mx-auto mb-12 max-w-2xl text-center">
+      <h2 className="text-3xl font-semibold tracking-tight text-slate-900 md:text-4xl">O essencial para administrar seu consultório</h2>
+      <p className="mt-4 leading-relaxed text-slate-600">As principais ferramentas reunidas em uma plataforma simples de usar.</p>
+    </div>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {features.map(feature => (
+        <article key={feature.title} className="rounded-xl border border-slate-200 bg-white p-6">
+          <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
+            <feature.icon className="h-5 w-5" />
           </div>
-        ))}
-      </div>
-    </section>
-  );
-};
+          <h3 className="text-lg font-semibold text-slate-900">{feature.title}</h3>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">{feature.description}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+);
 
 export default FeaturesGrid;
