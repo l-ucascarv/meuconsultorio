@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, FileText, Users, Wallet } from 'lucide-react';
+import { FileText, Users, Wallet } from 'lucide-react';
 
 const showcases = [
   {
