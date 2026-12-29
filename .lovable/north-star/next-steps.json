@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "run_id": "01a2c2f4-5cc4-72ea-b2cc-8753a6773508",
+  "refreshed_at": "2026-12-29T18:01:18.988377183Z",
+  "nudged_at": "2026-12-29T17:45:24.44Z",
+  "title": "Próximos passos para documentos conforme o CFP",
+  "period": "22 a 29 de dezembro de 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 18
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "open-folder-documents-as-pdf",
+      "lane": "required",
+      "title": "Baixar em PDF os documentos da pasta do paciente",
+      "status": "open",
+      "problem": "Documentos salvos na pasta do paciente não abrem ao baixar",
+      "cause": "Na aba Arquivos, o botão de baixar de um documento gerado não entrega um arquivo válido, então o psicólogo não recupera o documento para entregar.",
+      "kind": "change",
+      "source": "code",
+      "target": {
+        "metric": "Documentos salvos na pasta de um paciente por semana",
+        "window_days": 28
+      },
+      "cta": "Baixar documentos em PDF",
+      "change": "Fazer o botão de baixar na pasta do paciente gerar o PDF formatado, com assinatura e CRP.",
+      "message": "Quero que os documentos gerados e salvos na pasta do paciente sejam baixados como o PDF formatado, com assinatura e CRP. Hoje o botão de baixar na aba Arquivos não entrega um arquivo válido para esses documentos. Passo open-folder-documents-as-pdf de .lovable/north-star/next-steps.json.",
+      "context": "Encontrado lendo o código, sem visitas que mostrem a falha. Em src/components/psicodoc/PatientFolderView.tsx, downloadFile usa o conteúdo do arquivo como endereço do link; anexos enviados guardam um data URL e funcionam, mas os documentos gerados são guardados como texto simples por handleSaveReport em src/pages/PsicoDocApp.tsx, então o link não aponta para um arquivo. Reaproveitar createDocumentPdf de src/lib/documentPdf.ts (o mesmo PDF da tela de pré-visualização), guardando junto do arquivo da pasta o vínculo com o documento do histórico para remontar o PDF."
+    },
+    {
+      "id": "choose-patient-before-saving",
+      "lane": "polish",
+      "title": "Pedir o paciente antes de salvar o documento",
+      "status": "open",
+      "problem": "Documentos com o nome digitado à mão não vão para pasta nenhuma",
+      "cause": "Ao digitar o nome em vez de escolher o paciente na busca, Salvar guarda o documento só no histórico, e ele não aparece na pasta de nenhum paciente.",
+      "kind": "change",
+      "source": "code",
+      "target": {
+        "metric": "Documentos salvos na pasta de um paciente por semana",
+        "window_days": 28
+      },
+      "cta": "Pedir o paciente ao salvar",
+      "change": "Ao salvar sem paciente escolhido, abrir a busca de pacientes com a opção de cadastrar um novo.",
+      "message": "Quando eu salvar um documento sem ter escolhido o paciente, quero que o app me peça para escolher ou cadastrar o paciente, para o documento ir para a pasta dele. Hoje ele fica só no histórico. Passo choose-patient-before-saving de .lovable/north-star/next-steps.json.",
+      "context": "Encontrado lendo o código. Em src/pages/PsicoDocApp.tsx, handleSaveReport só arquiva na pasta quando reportData.patientId existe; em src/components/psicodoc/CreateDocumentView.tsx a busca oferece \"Digitar manualmente\" e, sem pacientes cadastrados, a busca nem aparece. Se o psicólogo escolhe um paciente e depois edita o campo de nome, o vínculo com o paciente continua: tratar isso também. A métrica da estrela-guia conta só documentos na pasta de um paciente."
+    },
+    {
+      "id": "confirm-save-only-when-saved",
+      "lane": "polish",
+      "title": "Confirmar o salvamento só quando o documento estiver na pasta",
+      "status": "open",
+      "problem": "O aviso de salvo aparece mesmo quando o documento não foi salvo",
+      "cause": "Salvar mostra \"Documento salvo no histórico!\" antes de terminar e não confere a pasta do paciente; reabrir um documento do histórico e salvar cria uma cópia.",
+      "kind": "change",
+      "source": "code",
+      "target": {
+        "metric": "Documentos salvos na pasta de um paciente por semana",
+        "window_days": 28
+      },
+      "cta": "Corrigir o aviso de salvo",
+      "change": "Avisar só após salvar no histórico e na pasta, e atualizar documento reaberto sem criar cópia.",
+      "message": "Quero que o aviso de documento salvo só apareça quando ele estiver mesmo no histórico e na pasta do paciente, e que salvar um documento reaberto do histórico atualize o mesmo documento em vez de criar uma cópia. Passo confirm-save-only-when-saved de .lovable/north-star/next-steps.json.",
+      "context": "Encontrado lendo o código. Em src/components/psicodoc/PreviewView.tsx, handleSaveAndClose chama onSave e mostra o aviso de sucesso na hora, sem esperar o resultado. Em src/pages/PsicoDocApp.tsx, handleSaveReport ignora o erro ao gravar o arquivo na pasta e ainda diz que o documento foi salvo na pasta do paciente; handleSelectReport reabre um documento salvo e o mesmo Salvar grava um novo documento e um novo arquivo na pasta."
+    },
+    {
+      "id": "run-deep-security-scan",
+      "lane": "launch",
+      "title": "Fazer uma verificação de segurança completa",
+      "status": "open",
+      "problem": "Os dados dos pacientes ainda não passaram por verificação completa",
+      "cause": "O app guarda prontuários e documentos de pacientes e exige login, e nenhuma verificação completa de segurança rodou até hoje.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Verificar a segurança",
+      "change": "Rodar a verificação completa para conferir se um psicólogo vê ou altera dados de outro.",
+      "message": "Quero rodar uma verificação de segurança completa no app, para conferir se um psicólogo consegue ver ou alterar dados de pacientes de outro. Passo run-deep-security-scan de .lovable/north-star/next-steps.json.",
+      "context": "Última verificação completa: nunca. O app tem login, pastas de pacientes com documentos e anexos, agenda e financeiro por psicólogo, e um agendamento público. Rodar a verificação de segurança completa do Lovable e apresentar o que ela encontrar para o usuário escolher o que corrigir."
+    },
+    {
+      "id": "check-app-for-bugs",
+      "lane": "launch",
+      "title": "Verificar o app em busca de bugs",
+      "status": "open",
+      "problem": "O app ainda não passou por uma verificação de bugs",
+      "cause": "Nenhuma verificação rodou até hoje. Ela percorre o app e lista o que está quebrado, para você escolher o que corrigir.",
+      "kind": "change",
+      "source": "qa-review",
+      "cta": "Verificar bugs",
+      "change": "Rodar uma verificação de bugs no app todo e receber a lista do que está quebrado.",
+      "message": "Quero rodar uma verificação de bugs no app todo e receber a lista do que está quebrado, para escolher o que corrigir. Passo check-app-for-bugs de .lovable/north-star/next-steps.json.",
+      "context": "A verificação de bugs nunca rodou; o projeto tem 175 arquivos, login e dados guardados no backend. Usar a skill check-for-bugs."
+    },
+    {
+      "id": "share-in-psychologist-groups",
+      "lane": "reach",
+      "title": "Apresentar o app em grupos de psicólogos nas redes sociais",
+      "status": "open",
+      "why": "Foram 18 visitas em 7 dias: 13 sem origem e 5 voltando do login do Google.",
+      "problem": "Poucos psicólogos chegam ao app: 18 visitas na semana",
+      "cause": "Nenhuma visita veio de um lugar onde psicólogos se reúnem: todas foram acesso direto ou retorno do login.",
+      "kind": "change",
+      "source": "growth",
+      "cta": "Divulgar para psicólogos",
+      "change": "Escolher um grupo de psicólogos e publicar um exemplo de documento gerado pelo app.",
+      "message": "Quero levar o app a psicólogos: me ajude a escolher o melhor grupo ou comunidade de psicólogos e a preparar uma publicação com um exemplo de documento gerado. Hoje foram 18 visitas em 7 dias, nenhuma vinda de lugares assim. Passo share-in-psychologist-groups de .lovable/north-star/next-steps.json.",
+      "context": "Visitas de 22 a 29 de dezembro de 2026: 18 visitas, 30 páginas vistas, em 3 de 7 dias; nenhuma na semana anterior. Origens: 13 diretas, 5 do retorno do login do Google. 2 visitas abriram o painel de administração, então parte das visitas deve ser o próprio dono testando. Não há documentos de marketing no projeto. Usar a skill marketing para escolher o canal e preparar a publicação; nenhum documento gerado deve citar o nome da plataforma, IA ou Lovable."
+    },
+    {
+      "id": "make-demo-video",
+      "lane": "reach",
+      "title": "Fazer um vídeo curto de um documento sendo gerado",
+      "status": "open",
+      "problem": "A página inicial só descreve como o documento fica pronto",
+      "cause": "Visitantes veem textos e capturas de tela, mas não veem o caminho do formulário até o documento pronto para assinar.",
+      "kind": "feature",
+      "source": "video",
+      "cta": "Fazer o vídeo",
+      "change": "Criar um vídeo curto do formulário ao PDF pronto e colocá-lo no topo da página inicial.",
+      "message": "Quero um vídeo curto mostrando um documento sendo preenchido e saindo como PDF pronto, para colocar no topo da página inicial e usar na divulgação. Passo make-demo-video de .lovable/north-star/next-steps.json.",
+      "context": "A página inicial tem textos e três capturas de tela, sem vídeo. Usar a skill video-router; o vídeo gasta créditos. Usar dados de paciente fictícios e não mostrar menção a IA, à plataforma ou ao Lovable nos documentos."
+    },
+    {
+      "id": "connect-custom-domain",
+      "lane": "launch",
+      "title": "Conectar um domínio próprio ao app",
+      "status": "open",
+      "problem": "O app está num endereço genérico, sem domínio próprio",
+      "cause": "Psicólogos e pacientes abrem o app por um endereço que não é da marca, num app que guarda dados clínicos.",
+      "kind": "change",
+      "source": "growth",
+      "cta": "Conectar domínio",
+      "change": "Conectar um domínio com o nome da marca, para o app abrir no endereço do consultório.",
+      "message": "Quero conectar um domínio próprio ao app. Me pergunte qual domínio usar ou se ainda preciso comprar um. Passo connect-custom-domain de .lovable/north-star/next-steps.json.",
+      "context": "O app está publicado e aberto a todos, sem domínio próprio, e o plano inclui domínio próprio. Não move a métrica por si só, por isso vem por último."
+    }
+  ]
+}
